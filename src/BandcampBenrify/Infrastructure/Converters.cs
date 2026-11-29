@@ -24,3 +24,21 @@ public sealed class SupporterBarWidthConverter : IMultiValueConverter
     public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
+
+/// <summary>
+/// テンプレートの中から画面の DataContext を見るための中継 (リソースに置くと Window の DataContext を受け継ぐ)。
+/// 一覧の行は、作り直しの途中で DataGrid の外にいることがあり、RelativeSource で DataGrid を探すと見失ったままになるため、こちらを使う。
+/// </summary>
+public sealed class BindingProxy : Freezable
+{
+    public static readonly DependencyProperty DataProperty =
+        DependencyProperty.Register(nameof(Data), typeof(object), typeof(BindingProxy));
+
+    public object? Data
+    {
+        get => GetValue(DataProperty);
+        set => SetValue(DataProperty, value);
+    }
+
+    protected override Freezable CreateInstanceCore() => new BindingProxy();
+}

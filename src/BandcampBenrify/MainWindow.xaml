@@ -20,6 +20,8 @@
 
     <Window.Resources>
         <infra:SupporterBarWidthConverter x:Key="SupBarWidth" />
+        <!-- 一覧のセルから画面の ViewModel を見るための中継 (DataGrid を祖先から探さない。BindingProxy の説明を参照) -->
+        <infra:BindingProxy x:Key="Root" Data="{Binding}" />
 
         <!-- 一覧 (キュー・作品・曲目) 共通。Windows 11 テーマの部品を土台にする (App.xaml では土台が読めないのでここに置く) -->
         <Style x:Key="ListGrid" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
@@ -61,22 +63,13 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="DataGridRow">
+                        <!--
+                            行見出し (DataGridRowHeader) と詳細欄は使わないので置かない。
+                            標準の形のように行見出しの表示を「祖先の DataGrid」から引くと、絞り込みなどで行が作り直されるときに DataGrid を見失うことがあり、
+                            その行だけ見出しが出て右にずれ (横スクロールバーも出る)、見出しのつまみで高さまで変えられてしまっていた。
+                        -->
                         <Border Background="{TemplateBinding Background}" CornerRadius="4" SnapsToDevicePixels="True">
-                            <SelectiveScrollingGrid>
-                                <SelectiveScrollingGrid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </SelectiveScrollingGrid.ColumnDefinitions>
-                                <SelectiveScrollingGrid.RowDefinitions>
-                                    <RowDefinition Height="*" />
-                                    <RowDefinition Height="Auto" />
-                                </SelectiveScrollingGrid.RowDefinitions>
-                                <DataGridCellsPresenter Grid.Column="1" ItemsPanel="{TemplateBinding ItemsPanel}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
-                                <DataGridDetailsPresenter Grid.Column="1" Grid.Row="1" Visibility="{TemplateBinding DetailsVisibility}"
-                                                          SelectiveScrollingGrid.SelectiveScrollingOrientation="{Binding AreRowDetailsFrozen, ConverterParameter={x:Static SelectiveScrollingOrientation.Vertical}, Converter={x:Static DataGrid.RowDetailsScrollingConverter}, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}" />
-                                <DataGridRowHeader Grid.RowSpan="2" SelectiveScrollingGrid.SelectiveScrollingOrientation="Vertical"
-                                                   Visibility="{Binding HeadersVisibility, ConverterParameter={x:Static DataGridHeadersVisibility.Row}, Converter={x:Static DataGrid.HeadersVisibilityConverter}, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}" />
-                            </SelectiveScrollingGrid>
+                            <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -686,7 +679,7 @@
                                         <Border.Width>
                                             <MultiBinding Converter="{StaticResource SupBarWidth}" ConverterParameter="44">
                                                 <Binding Path="TotalSort" />
-                                                <Binding Path="DataContext.QueueMaxSupporters" RelativeSource="{RelativeSource AncestorType=DataGrid}" />
+                                                <Binding Path="Data.QueueMaxSupporters" Source="{StaticResource Root}" />
                                             </MultiBinding>
                                         </Border.Width>
                                     </Border>
