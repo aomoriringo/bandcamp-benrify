@@ -13,6 +13,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 「変更点」に前のタグからのコミットを載せるため、履歴とタグをすべて取る
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -44,7 +46,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $notes = @"
+          # 変更点 (前のタグからのコミットの見出し) → 使い方 の順。末尾には --generate-notes が前の版との差分へのリンクを付ける
+          $changes = (& ./.github/release-notes.ps1 -Tag $env:GITHUB_REF_NAME) -join "`n"
+          $usage = @"
           ## 使い方
 
           **BandcampBenrify.exe** をダウンロードして、そのまま実行してください。インストールや .NET の準備は要りません (Windows 10 / 11、64 ビット)。
@@ -53,6 +57,7 @@ jobs:
           - 設定・キュー・キャッシュは ``%LOCALAPPDATA%\BandcampBenrify`` に保存されます。新しい版にするときは exe を置き換えるだけで、そのまま引き継がれます
           - Chrome 拡張 (任意) を使う場合は **BandcampBenrify-chrome-extension.zip** を展開し、README の手順で読み込んでください
           "@
+          $notes = "$changes`n`n$usage"
           gh release create $env:GITHUB_REF_NAME `
             publish/BandcampBenrify.exe publish/BandcampBenrify-chrome-extension.zip `
             --title "Bandcamp Benrify $env:GITHUB_REF_NAME" --notes $notes --generate-notes
