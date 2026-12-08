@@ -409,8 +409,7 @@
                                     <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE721;" FontSize="32" HorizontalAlignment="Center" Foreground="{StaticResource DimTextBrush}" />
                                     <TextBlock Text="作品を探す" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{StaticResource SubTextBrush}" Margin="0,12,0,0" />
                                     <TextBlock Margin="0,10,0,0" Foreground="{StaticResource MutedText}" TextAlignment="Center" LineHeight="24">
-                                        上の欄にレーベル・アーティスト・アルバムの URL を入れて Enter、<LineBreak />
-                                        または Chrome 拡張の「Benrify の「探す」で開く」で作品一覧を表示します<LineBreak />
+                                        上の欄にレーベル・アーティスト・アルバムの URL を入れて Enter で作品一覧を表示します<LineBreak />
                                         作品を選ぶと右に曲目が出ます。ダブルクリックで試聴、選んでキューに追加。
                                     </TextBlock>
                                 </StackPanel>

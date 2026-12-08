@@ -1019,7 +1019,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 行き先を選ばない追加 (Chrome 拡張・コマンドライン・「探す」の Ctrl+Enter) で曲を入れるキュー: 表示しているキュー。
+    /// 行き先を選ばない追加 (コマンドライン・「探す」の Ctrl+Enter) で曲を入れるキュー: 表示しているキュー。
     /// 時間のかかる追加は、始めたときのキューに入れるためにこれを覚えておく。
     /// </summary>
     public SavedQueue QueueTarget => _shownQueue.Saved;
@@ -1975,33 +1975,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }
     }
-
-    // ---- Chrome 拡張から ----
-
-    public Task BrowseFromExtensionAsync(string url) =>
-        Application.Current.Dispatcher.InvokeAsync(() =>
-        {
-            InputUrl = url;
-            SelectedTab = 0;
-            if (Application.Current.MainWindow is { } w)
-            {
-                if (w.WindowState == WindowState.Minimized)
-                {
-                    w.WindowState = WindowState.Normal;
-                }
-
-                w.Activate();
-            }
-
-            _ = RunSafeAsync(Browse.OpenAsync(url));
-        }).Task;
-
-    public Task EnqueueFromExtensionAsync(string url) =>
-        Application.Current.Dispatcher.InvokeAsync(() =>
-        {
-            StatusText = "拡張機能から追加: " + url;
-            _ = RunSafeAsync(AddUrlAsync(url));
-        }).Task;
 
     // ---- 永続化 ----
 

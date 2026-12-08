@@ -451,7 +451,7 @@ public sealed class BrowseViewModel : ObservableObject
             // Bandcamp の検索ページはアクセス確認 (ボット対策) があり、アプリからは取得しない。ブラウザで開いてもらう
             var searchUrl = $"https://bandcamp.com/search?q={Uri.EscapeDataString(input)}";
             Process.Start(new ProcessStartInfo(searchUrl) { UseShellExecute = true });
-            _host.StatusText = "キーワード検索はブラウザで開きました。気になる作品・アーティストの URL を上の欄に貼るか、Chrome 拡張の「Benrify の「探す」で開く」を使ってください";
+            _host.StatusText = "キーワード検索はブラウザで開きました。気になる作品・アーティストの URL を上の欄に貼ってください";
             return;
         }
 

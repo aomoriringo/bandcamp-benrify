@@ -37,10 +37,6 @@ jobs:
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
           -o publish
 
-      - name: Package Chrome extension
-        shell: pwsh
-        run: Compress-Archive -Path extension/* -DestinationPath publish/BandcampBenrify-chrome-extension.zip
-
       - name: Create release
         shell: pwsh
         env:
@@ -55,9 +51,8 @@ jobs:
 
           - 初めて実行するとき「Windows によって PC が保護されました」と出ることがあります (署名していないため)。「詳細情報」→「実行」で起動できます
           - 設定・キュー・キャッシュは ``%LOCALAPPDATA%\BandcampBenrify`` に保存されます。新しい版にするときは exe を置き換えるだけで、そのまま引き継がれます
-          - Chrome 拡張 (任意) を使う場合は **BandcampBenrify-chrome-extension.zip** を展開し、README の手順で読み込んでください
           "@
           $notes = "$changes`n`n$usage"
           gh release create $env:GITHUB_REF_NAME `
-            publish/BandcampBenrify.exe publish/BandcampBenrify-chrome-extension.zip `
+            publish/BandcampBenrify.exe `
             --title "Bandcamp Benrify $env:GITHUB_REF_NAME" --notes $notes --generate-notes

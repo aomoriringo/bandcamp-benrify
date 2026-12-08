@@ -55,9 +55,6 @@ public sealed class AppSettings
     /// </summary>
     public int SupportersMaxRequestsPerItem { get; set; } = 30;
 
-    /// <summary>Chrome 拡張から操作を受け付けるポート (localhost のみ)。0 で無効。</summary>
-    public int LocalApiPort { get; set; } = 47823;
-
     public double Volume { get; set; } = 0.7;
 
     public bool Shuffle { get; set; } = true;
