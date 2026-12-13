@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="BandcampBenrify.Phone.MainPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:local="clr-namespace:BandcampBenrify.Phone"
+    Title="キュー"
+    BackgroundColor="#0F1418">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="読み込む" Clicked="OnImportClicked" />
+        <ToolbarItem Text="記録" Clicked="OnJournalClicked" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Picker x:Name="QueuePicker" Title="キューを選ぶ" TitleColor="#8FA1AD" TextColor="White" Margin="16,4" SelectedIndexChanged="OnQueueSelected" />
+
+        <CollectionView x:Name="TrackList" Grid.Row="1" ItemSizingStrategy="MeasureFirstItem">
+            <CollectionView.EmptyView>
+                <Label Padding="32" HorizontalTextAlignment="Center" VerticalOptions="Center" TextColor="#8FA1AD"
+                       Text="右上の「読み込む」で、Windows 版の queues.json を選んでください" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:TrackRow">
+                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="12" Padding="16,8" BackgroundColor="Transparent">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnTrackTapped" />
+                        </Grid.GestureRecognizers>
+                        <Image Source="{Binding Art}" WidthRequest="48" HeightRequest="48" Aspect="AspectFill" BackgroundColor="#1C242B" />
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="{Binding Title}" TextColor="{Binding TitleColor}" FontSize="16" LineBreakMode="TailTruncation" MaxLines="1" />
+                            <Label Text="{Binding Artist}" TextColor="#8FA1AD" FontSize="13" LineBreakMode="TailTruncation" MaxLines="1" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2" Text="{Binding Length}" TextColor="#8FA1AD" FontSize="13" VerticalOptions="Center" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <VerticalStackLayout Grid.Row="2" BackgroundColor="#182026" Padding="16,12" Spacing="6">
+            <Label x:Name="StatusLabel" TextColor="#F2B84B" FontSize="13" IsVisible="False" />
+            <Label x:Name="NowTitle" TextColor="White" FontSize="17" FontAttributes="Bold" LineBreakMode="TailTruncation" MaxLines="1" Text="再生していません" />
+            <Label x:Name="NowArtist" TextColor="#8FA1AD" FontSize="14" LineBreakMode="TailTruncation" MaxLines="1" />
+            <Slider x:Name="PositionSlider" Maximum="1" MinimumTrackColor="#5CC8F5" ThumbColor="#5CC8F5"
+                    DragStarted="OnSeekStarted" DragCompleted="OnSeekCompleted" SemanticProperties.Description="再生位置" />
+            <Grid ColumnDefinitions="*,*">
+                <Label x:Name="PositionLabel" TextColor="#8FA1AD" FontSize="12" Text="0:00" />
+                <Label x:Name="DurationLabel" Grid.Column="1" TextColor="#8FA1AD" FontSize="12" HorizontalTextAlignment="End" Text="0:00" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
+                <Button x:Name="ShuffleButton" Text="順番" Clicked="OnShuffleClicked" Padding="4,10" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
+                <Button Grid.Column="1" Text="前へ" Clicked="OnPreviousClicked" Padding="4,10" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
+                <Button x:Name="PlayButton" Grid.Column="2" Text="再生" Clicked="OnPlayClicked" Padding="4,10" FontSize="14" BackgroundColor="#5CC8F5" TextColor="#0F1418" />
+                <Button Grid.Column="3" Text="次へ" Clicked="OnNextClicked" Padding="4,10" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

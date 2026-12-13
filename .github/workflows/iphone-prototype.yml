@@ -1,0 +1,56 @@
+name: iphone-prototype
+
+# iPhone の試作品 (iphone/)。main には入れないブランチでだけ動かす。
+# できた ipa は署名していないので、iPhone に入れるときに SideStore などで自分の Apple ID の署名を付ける。
+on:
+  push:
+    branches: [iphone-prototype]
+    paths: ['iphone/**', 'src/BandcampBenrify.Core/**', '.github/workflows/iphone-prototype.yml']
+
+permissions:
+  contents: read
+
+# Mac の環境は無料枠の減りが速いので、続けて push したら古い方はやめる
+concurrency:
+  group: iphone-prototype
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+
+      - name: Test
+        run: dotnet test iphone/Tests -c Release
+
+      - name: Install iOS tooling
+        run: dotnet workload install maui-ios
+
+      - name: Build app
+        run: dotnet build iphone/App -f net10.0-ios -c Release
+
+      - name: Pack ipa
+        run: |
+          app=$(find iphone/App/bin/Release -maxdepth 4 -name '*.app' -type d | head -1)
+          test -n "$app"
+          mkdir -p out/Payload
+          cp -R "$app" out/Payload/
+          (cd out && zip -qry BenrifyPrototype.ipa Payload)
+          ls -lh out/BenrifyPrototype.ipa
+          plutil -p "$app/Info.plist" | grep -E 'CFBundleIdentifier|UIBackgroundModes|MinimumOSVersion|audio'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BenrifyPrototype-ipa
+          path: out/BenrifyPrototype.ipa
+          if-no-files-found: error
+          retention-days: 14
