@@ -3,3 +3,5 @@ bin/
 obj/
 devdata/
 *.ipa
+out/
+build.log

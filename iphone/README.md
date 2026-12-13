@@ -42,10 +42,11 @@ Windows 版と同じ仕組み (同時に 1 件・5 秒以上の間隔・制限�
 iPhone 用のツールを入れた .NET SDK が `iphone/.dotnet` に入っています (約 3 GB、git の対象外)。PC 版は画面と再生の流れを確かめるためだけのものです。
 
 ```powershell
-dotnet test iphone/Tests
-$env:DOTNET_ROOT = "$PWD\iphone\.dotnet"; $env:BENRIFY_DATA_DIR = "$PWD\iphone\devdata"
-iphone\.dotnet\dotnet.exe build iphone\App -f net10.0-windows10.0.19041.0   # PC で動かす版
-iphone\.dotnet\dotnet.exe build iphone\App -f net10.0-ios27.2                   # iPhone 用のコンパイルの確認
+cd iphone   # global.json で .NET 10 に固定しているので、このフォルダで実行する
+$env:DOTNET_ROOT = "$PWD\.dotnet"; $env:BENRIFY_DATA_DIR = "$PWD\devdata"
+.\.dotnet\dotnet.exe test Tests
+.\.dotnet\dotnet.exe build App -f net10.0-windows10.0.19041.0   # PC で動かす版
+.\.dotnet\dotnet.exe build App -f net10.0-ios27.2               # iPhone 用のコンパイルの確認
 ```
 
 ## やめるとき

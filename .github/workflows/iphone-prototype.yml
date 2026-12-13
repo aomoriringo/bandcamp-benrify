@@ -19,18 +19,21 @@ jobs:
   ipa:
     runs-on: xcode-27
     timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: iphone # global.json で .NET 10 に固定する (新しい .NET が入っていると、そちらが選ばれてしまう)
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: iphone/global.json
 
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Test
-        run: dotnet test iphone/Tests -c Release
+        run: dotnet test Tests -c Release
 
       - name: Install iOS tooling
         run: dotnet workload install maui-ios
@@ -39,7 +42,7 @@ jobs:
         run: |
           set -o pipefail
           dotnet --version
-          if ! dotnet build iphone/App -f net10.0-ios27.2 -c Release -nologo 2>&1 | tee build.log; then
+          if ! dotnet build App -f net10.0-ios27.2 -c Release -nologo 2>&1 | tee build.log; then
             # ログはサインインしないと読めないので、エラーだけ結果ページに出す
             grep -E "error" build.log | sort -u | head -8 | cut -c1-900 | sed "s/^/::error::/"
             exit 1
@@ -47,7 +50,7 @@ jobs:
 
       - name: Pack ipa
         run: |
-          app=$(find iphone/App/bin/Release -maxdepth 4 -name '*.app' -type d | head -1)
+          app=$(find App/bin/Release -maxdepth 4 -name '*.app' -type d | head -1)
           test -n "$app"
           mkdir -p out/Payload
           cp -R "$app" out/Payload/
@@ -58,6 +61,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: BenrifyPrototype-ipa
-          path: out/BenrifyPrototype.ipa
+          path: iphone/out/BenrifyPrototype.ipa
           if-no-files-found: error
           retention-days: 14
