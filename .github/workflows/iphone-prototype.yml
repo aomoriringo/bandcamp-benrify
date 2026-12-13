@@ -5,7 +5,7 @@ name: iphone-prototype
 on:
   push:
     branches: [iphone-prototype]
-    paths: ['iphone/**', 'src/BandcampBenrify.Core/**', '.github/workflows/iphone-prototype.yml']
+    paths: ['iphone/**', '!iphone/**/*.md', 'src/BandcampBenrify.Core/**', '.github/workflows/iphone-prototype.yml']
 
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
         run: |
           set -o pipefail
           dotnet --version
-          if ! dotnet build iphone/App -f net10.0-ios -c Release -nologo 2>&1 | tee build.log; then
+          if ! dotnet build iphone/App -f net10.0-ios27.2 -c Release -nologo 2>&1 | tee build.log; then
             # ログはサインインしないと読めないので、エラーだけ結果ページに出す
             grep -E "error" build.log | sort -u | head -8 | cut -c1-900 | sed "s/^/::error::/"
             exit 1

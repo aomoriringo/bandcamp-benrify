@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <!-- Windows 版は配るためではなく、画面と再生の流れを PC 上で確かめるためだけのもの -->
-    <TargetFrameworks>net10.0-ios</TargetFrameworks>
+    <!-- 版を書かないと iOS 26.0 用の部品が選ばれ、Xcode 27.2 でビルドできない -->
+    <TargetFrameworks>net10.0-ios27.2</TargetFrameworks>
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>BandcampBenrify.Phone</RootNamespace>

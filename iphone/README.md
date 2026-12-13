@@ -45,7 +45,7 @@ iPhone 用のツールを入れた .NET SDK が `iphone/.dotnet` に入ってい
 dotnet test iphone/Tests
 $env:DOTNET_ROOT = "$PWD\iphone\.dotnet"; $env:BENRIFY_DATA_DIR = "$PWD\iphone\devdata"
 iphone\.dotnet\dotnet.exe build iphone\App -f net10.0-windows10.0.19041.0   # PC で動かす版
-iphone\.dotnet\dotnet.exe build iphone\App -f net10.0-ios                   # iPhone 用のコンパイルの確認
+iphone\.dotnet\dotnet.exe build iphone\App -f net10.0-ios27.2                   # iPhone 用のコンパイルの確認
 ```
 
 ## やめるとき
