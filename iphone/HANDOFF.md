@@ -7,7 +7,7 @@ Windows の PC で進めていた iPhone 版の試作を、MacBook Air で続け
 
 - 返事は日本語で。
 - **Bandcamp に過剰なリクエストを送らない。** 必ず Core の `ThrottledHttpClient` を通す (同時に 1 件・間隔つき)。まとめて先読みしない。確認に使う曲も数曲だけにする。
-- **試作品を本体に混ぜない。** 変更はこの `iphone-prototype` ブランチの `iphone/` だけ。`main` と `src/` は変えない。全部やめる可能性がある。
+- **試作品を本体に混ぜない。** 変更はこの `iphone-prototype` ブランチの中だけで、`main` は変えない。全部やめる可能性がある。同期のためなら、このブランチの `src/` は変えてよい (2026-12-13 に本人が決めた)。
 - コミットと push は、頼まれてから。
 - 不具合は、推測で直す前に再現させる。
 - Windows 版の利用者のキューやデータを壊さない。読み込んだ `queues.json` は書き換えない。
@@ -19,11 +19,14 @@ Windows の PC で進めていた iPhone 版の試作を、MacBook Air で続け
 - Windows 版の利用者は複数いる。**ほかの人のデータと混ざることは絶対にあってはならない。**
 - iPhone 版に「探す」は要らない。Windows のキューを外で聴き、外でしたチェックと、曲の別キューへの移動が Windows に反映されればよい。
 
-## 同期の案 (まだ承認されていない・未着手)
+## 同期 (作っている途中)
 
-- 共有サーバーは置かず、本人の Dropbox の専用フォルダを使う。QR で渡す鍵で暗号化し、つないだアカウントが変わったら同期しない。
-- キューの中身は Windows → iPhone の一方向。iPhone からは「チェックした」「移した」という操作の記録だけを返し、Windows が自分のキューに適用する。
-- 無料の Apple ID で入れるアプリでは iCloud は使えない。
+本人が決めたこと (2026-12-13):
+
+- 家の Wi-Fi に両方がいるときだけ同期できればよい。Dropbox は使わない。
+- Windows 側は、Benrify 本体に機能を足す。
+
+細かい設計は `docs/2026-12-13-sync-design.md` (2026-12-13 に承認された)、実装の手順は `docs/2026-12-13-sync-plan.md` (同じ日に承認された。1 つのセッションで順に進め、最後に 1 回見直す)。実機の 3 つの確認と、段階 1・2 (Core と iPhone) は済んだ。残りは段階 3 (Windows の画面) と段階 4 (実機と Windows をつなぐ)。
 
 ## いまの状態
 
@@ -31,26 +34,41 @@ Windows の PC で進めていた iPhone 版の試作を、MacBook Air で続け
 
 - `queues.json` の読み込み、キューの選択、再生 (順番 / ランダム)、ロック画面の操作、「記録」画面。中身は `README.md` を参照。
 - PC 上の確認版で、再生、「次へ」、曲が終わったあとの自動の切り替えを確認した。
-- テスト 8 件が通る (`iphone` フォルダで `dotnet test Tests`)。
+- テストが通る (`iphone` フォルダで `dotnet test Tests` と `dotnet test ../tests/BandcampBenrify.Core.Tests`)。
+- Mac の iOS シミュレータ (iPhone 17、iOS 27.2) で、読み込み、キューの切り替え、再生、「次へ」、シーク、ロック中の曲送り、失敗する曲を飛ばすことを確認した。主に自作のテスト音源で確かめた。動かし方は `README.md` の「Mac のシミュレータで動かす」。
+- シミュレータで、実際のキューの写しを読み込み、Bandcamp のページを 3 件取って再生できた。ロック中に次の曲へ進み、その次のページも取れた。
 - GitHub の Mac (`xcode-27`) でのビルドが通り、署名なしの ipa ができた (Actions の `iphone-prototype`。成果物は 14 日で消える)。`iphone/` を変えて push すると自動で動く。
 
-**iPhone の実機ではまだ一度も動かしていない。** `App/Platforms/iOS/IosAudioQueue.cs` はコンパイルしか確かめていない。
+- シミュレータで、Windows の代わりの `FakePc` を相手に、組にする、チェック、移動、同期、失敗したあとのやり直し、組の解除、別の PC への切り替えを確認した (2026-12-14)。動かし方は `README.md` の「Windows なしで同期を試す」。
+
+実機 (iPhone 14 Pro、iOS 27.2.1、無料の Apple ID) で分かったこと (2026-12-14):
+
+- App Store を通さずに入れて起動できた。入れ方は `README.md` の「Mac から iPhone に入れる」。プロファイルの期限は 7 日。
+- Bandcamp のページを取れた。Wi-Fi での記録では 4 件成功、失敗 0。画面を閉じたあいだにも取れた。
+- Wi-Fi を切ったモバイル通信で、画面をロックしたまま 3 曲以上続けて聴けた (本人が確認。記録は読んでいない)。
+- 画面を閉じたままの曲送りの操作が効いた。曲名がロック画面に出ていたかは、本人に未確認。
+
+本人が iPhone をつなげる機会は少ないので、できることはシミュレータで進める。まだ実機で見ていないこと:
+
+- 失敗する曲を飛ばすときの約 5 秒の無音のあいだ、iOS に止められないか
+- 同期の全部。実機に入っているのは同期なしの前の版。特に、「カメラ」から QR を開けるか、ローカルネットワークの許可、`PC名.local` でつながるか
+
+Windows でまだ見ていないこと: `SslStream` の受け側 (Mac では動いた)、`src/` の変更を入れた本体のビルド
 
 はまったところ:
 
 - `net10.0-ios` とだけ書くと iOS 26.0 用の部品が選ばれ、Xcode 27.2 ではビルドできない。`net10.0-ios27.2` と書く。
 - .NET 11 が入っていると、そちらが選ばれて iOS 27.2 用の部品が見つからない。`iphone/global.json` で .NET 10 に固定してあるので、`dotnet` は必ず `iphone` フォルダで実行する。
 - iOS 27 の SDK で作ったアプリは、`UIApplicationSceneManifest` と `SceneDelegate` がないと起動時に落ちる (対応済み)。
+- シミュレータ用も署名を切ると、起動した瞬間に落ちる (Code Signature Invalid)。シミュレータのときだけ仮の署名を有効にしてある。
+- MAUI の `FilePicker` は、起動して最初に使うと、選んだのに null が返ることがある。iOS では `JsonFilePicker` を使う。
+- Mac には Xcode が 2 つあり、標準は 26.3。27.2 は `DEVELOPER_DIR` で指定する (`xcode-select` は変えない)。
 - `queues.json` には音声の URL が入っていない。iPhone が作品のページから取る (URL の期限は約 1 日)。
 
 ## 次にすること
 
-1. 環境を確かめる: `sw_vers`、`xcodebuild -version` (27.2)、`iphone` フォルダでの `dotnet --version` (10.0.4xx)。iOS 用のツールは `iphone` フォルダで `dotnet workload install maui-ios` (権限のエラーが出たら `sudo` が要る。本人に頼む)。
-2. iPhone を USB でつなぎ、アプリを実機に入れる。csproj は署名を切ってある (`EnableCodeSigning=false`) ので、実機に入れるときは有効にする。無料の Apple ID では、同じ Bundle ID の空のアプリを Xcode で一度実機に入れて、プロビジョニング プロファイルを作らせる必要があるかもしれない。Bundle ID はほかの人と重ならないものに変えてよい。Apple ID の入力は本人にしてもらう。
-3. 本人に `README.md` の「確かめる」をしてもらう。見るのは次の 3 つ。
-   - App Store を通さずに入れられるか
-   - 画面を閉じたまま、次の曲へ進み続けるか
-   - iPhone から Bandcamp のページを取れるか
-4. 3 つとも成り立ったら、同期の作り方を本人と決める。どれかがだめなら、やめるかどうかを聞く。
+1. 環境は用意できている。iOS 用のツールは `iphone/.dotnet` (git の対象外) に入れたので、`sudo` は要らない。
+2. 実機に入れるところまで済んだ。期限が切れたら `README.md` の「Mac から iPhone に入れる」で入れ直す。
+3. 確かめたかった 3 つは成り立った (2026-12-14)。手順書 `docs/2026-12-13-sync-plan.md` の順に同期を作っている。作業 0〜7 は済んだので、次は Windows の PC で作業 8 から。進み具合は手順書の `- [ ]` を見る。
 
 Windows の `queues.json` は `%APPDATA%\BandcampBenrify\queues.json` にある。本人が iCloud Drive などに**コピー**して iPhone に渡す。リポジトリには入れない。

@@ -9,7 +9,9 @@ Windows 版のキューを iPhone で聴けるかを確かめるための、使�
 2. 画面を閉じたまま、次の曲へ進み続けるか
 3. iPhone から Bandcamp のページを取れるか
 
-同期・チェック・キューの移動はまだありません。読み込んだキューは見るだけで、元のファイルは書き換えません。
+3 つとも成り立ったので (2026-12-14)、家の Wi-Fi で Windows とチェックやキューの移動を同期する機能を作っている途中です。iPhone 側はできていて、Windows 側はまだありません。決めたことは [設計書](docs/2026-12-13-sync-design.md)、進み具合は [手順書](docs/2026-12-13-sync-plan.md) にあります。
+
+「読み込む」で入れたキューは見るだけで、元のファイルは書き換えません。
 
 ## iPhone に入れる
 
@@ -21,6 +23,32 @@ Windows 版のキューを iPhone で聴けるかを確かめるための、使�
 4. 設定 → プライバシーとセキュリティ → デベロッパモード をオンにする (再起動する)
 
 無料の Apple ID だと 7 日で起動できなくなります。続けて試すときは、同じ手順で入れ直します。
+
+### Mac から iPhone に入れる
+
+Xcode 27.2 があれば、iloader を使わずに入れられます。
+
+1. iPhone を USB でつないで「信頼」を選び、デベロッパモードをオンにする
+2. Xcode の Settings →「Apple Accounts」で Apple ID にサインインする
+3. Xcode で、Bundle ID が `io.github.aomoriringo.benrify.prototype` の空の iOS アプリを作り (リポジトリの外に置く)、「Signing & Capabilities」で自分の Team を選び、つないだ iPhone を実行先にしてビルドする。証明書と 7 日間のプロファイルができる。期限が切れたら、もう一度ビルドすれば作り直せるはず (まだ試していない)
+4. 署名を指定してビルドし、入れる。値は自分のものに置き換え、リポジトリには書かない
+
+```bash
+export DEVELOPER_DIR=/Applications/Xcode-27.2.0.app/Contents/Developer DOTNET_ROOT="$PWD/.dotnet" PATH="$PWD/.dotnet:$PATH"
+security find-identity -v -p codesigning   # 証明書の 40 桁の値
+ls ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles   # プロファイルの UUID
+dotnet build App -f net10.0-ios27.2 -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=true -p:CodesignRequireProvisioningProfile=true -p:CodesignKey=<証明書> -p:CodesignProvision=<UUID>
+xcrun devicectl list devices   # iPhone の Identifier
+xcrun devicectl device install app --device <Identifier> App/bin/Release/net10.0-ios27.2/ios-arm64/BandcampBenrify.Phone.app
+```
+
+初回は、iPhone の 設定 → 一般 → VPN とデバイス管理 で開発元を信頼するまで起動できません。
+
+つないであれば、アプリの記録を Mac から読めます (曲名が含まれるので、リポジトリの外に写します)。
+
+```bash
+xcrun devicectl device copy from --device <Identifier> --domain-type appDataContainer --domain-identifier io.github.aomoriringo.benrify.prototype --source Library/journal.txt --destination <写す先>
+```
 
 ## キューを渡す
 
@@ -48,6 +76,56 @@ $env:DOTNET_ROOT = "$PWD\.dotnet"; $env:BENRIFY_DATA_DIR = "$PWD\devdata"
 .\.dotnet\dotnet.exe build App -f net10.0-windows10.0.19041.0   # PC で動かす版
 .\.dotnet\dotnet.exe build App -f net10.0-ios27.2               # iPhone 用のコンパイルの確認
 ```
+
+## Mac のシミュレータで動かす
+
+Xcode 27.2 と ffmpeg が要ります。初回だけ、iOS 用のツールを入れた .NET を `iphone/.dotnet` に作ります (約 3 GB、git の対象外、`sudo` は不要)。
+
+```bash
+cd iphone
+mkdir -p .dotnet && cp -R /usr/local/share/dotnet/. .dotnet/
+.dotnet/dotnet workload install maui-ios
+```
+
+ビルドしてシミュレータに入れます。
+
+```bash
+export DEVELOPER_DIR=/Applications/Xcode-27.2.0.app/Contents/Developer DOTNET_ROOT="$PWD/.dotnet" PATH="$PWD/.dotnet:$PATH"
+dotnet test Tests
+dotnet build App -f net10.0-ios27.2 -p:RuntimeIdentifier=iossimulator-arm64
+xcrun simctl install booted App/bin/Debug/net10.0-ios27.2/iossimulator-arm64/BandcampBenrify.Phone.app
+```
+
+Bandcamp につながずに再生を試すためのデータ (20 秒の音 5 曲と、わざと失敗する 2 曲) を作って渡します。期限は 2 日なので、切れたら作り直します。
+
+```bash
+python3 make-devdata.py
+data="$(xcrun simctl get_app_container booted io.github.aomoriringo.benrify.prototype data)/Library"
+cp devdata/queues.json "$data/" && cp -R devdata/cache "$data/"
+xcrun simctl launch --terminate-running-process booted io.github.aomoriringo.benrify.prototype
+python3 -m http.server 8765 --bind 127.0.0.1 --directory devdata/audio
+```
+
+`Info.plist` を変えたときは、`dotnet build` に `--no-incremental` を付けます。付けないと、古いままの `Info.plist` が入ることがあります。
+
+## Windows なしで同期を試す
+
+`FakePc` は、Windows の Benrify の代わりに同期の相手をする確認用のプログラムです。`--dir` で渡したフォルダのデータだけを読み書きします。**普段のデータのフォルダは渡さないでください。** 環境変数は上と同じです。
+
+```bash
+python3 make-devdata.py   # devdata/pc に、自作の音のキュー 3 つとチェック 1 件を作る
+dotnet run --project FakePc -- --dir devdata/pc
+```
+
+出てきた `benrify-sync://` のリンクを、別のターミナルからシミュレータで開くと、組にする確認が出ます。リンクには合言葉が入っているので、リポジトリに書きません。
+
+```bash
+xcrun simctl openurl booted '<リンク>'
+```
+
+動かしているあいだに打てる命令: `show` (キューとチェックを見る)、`unpair` (組を解除して新しいリンクを出す)、`fail` (次の保存を失敗させる)、`drop` (次の返事を送らずに切る)、`quit`。
+
+普通は Mac の中からしかつなげません。実機とつなぐときだけ `--lan` を付けます (まだ試していません)。
 
 ## やめるとき
 
