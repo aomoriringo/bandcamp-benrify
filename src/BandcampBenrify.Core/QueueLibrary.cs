@@ -57,6 +57,14 @@ public sealed class QueueLibrary
         }
     }
 
+    /// <summary>あとで変えても元に響かない写し。曲 (<see cref="TrackInfo"/>) は変わらないので、そのまま使う。</summary>
+    public QueueLibrary Copy() => new()
+    {
+        Version = Version,
+        SelectedId = SelectedId,
+        Queues = [.. Queues.Select(q => new SavedQueue { Id = q.Id, Name = q.Name, Tracks = [.. q.Tracks] })],
+    };
+
     /// <summary>手で直されたり古い版で書かれたりしたファイルでも使えるよう、欠けた値を埋める。</summary>
     internal void Normalize()
     {

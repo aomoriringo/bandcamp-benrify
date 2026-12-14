@@ -57,6 +57,42 @@ public sealed class CheckedTrackStoreTests : IDisposable
         Assert.Equal("{ not json", File.ReadAllText(backup));
     }
 
+    [Fact]
+    public void Apply_RecordsTimeOfEachChange()
+    {
+        var first = new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.FromHours(9));
+        var second = first.AddMinutes(5);
+        var store = new CheckedTrackStore(FilePath);
+        store.Set([Track(3)], true, first);
+
+        Assert.Equal(3, store.Apply([(Track(1), true, first), (Track(2), true, second), (Track(3), false, second)]));
+
+        foreach (var opened in new[] { store, new CheckedTrackStore(FilePath) })
+        {
+            Assert.Equal(first, opened.Items.Single(i => i.TrackId == 1).CheckedAt);
+            Assert.Equal(second, opened.Items.Single(i => i.TrackId == 2).CheckedAt);
+            Assert.False(opened.Contains(3));
+        }
+    }
+
+    [Fact]
+    public void Apply_SaveFails_RestoresMemory()
+    {
+        var now = DateTimeOffset.Now;
+        var store = new CheckedTrackStore(FilePath);
+        store.Set([Track(2)], true, now);
+        Directory.CreateDirectory(FilePath + ".tmp"); // 一時ファイルに書けなくする
+
+        Assert.ThrowsAny<Exception>(() => store.Apply([(Track(1), true, now), (Track(2), false, now)]));
+
+        Assert.False(store.Contains(1));
+        Assert.True(store.Contains(2));
+
+        Directory.Delete(FilePath + ".tmp");
+        Assert.Equal(1, store.Apply([(Track(1), true, now)]));
+        Assert.True(new CheckedTrackStore(FilePath).Contains(1));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_dir))

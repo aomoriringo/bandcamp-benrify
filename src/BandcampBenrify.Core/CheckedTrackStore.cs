@@ -32,19 +32,22 @@ public sealed class CheckedTrackStore
     public bool Contains(long trackId) => _items.ContainsKey(trackId);
 
     /// <summary>チェックを付ける / 外す。状態が変わった曲の数を返し、変わったときだけ保存する。</summary>
-    public int Set(IEnumerable<TrackInfo> tracks, bool isChecked, DateTimeOffset now)
+    public int Set(IEnumerable<TrackInfo> tracks, bool isChecked, DateTimeOffset now) =>
+        Apply(tracks.Select(t => (t, isChecked, now)));
+
+    /// <summary>
+    /// 付ける / 外すを順にまとめて行い、最後に 1 回だけ保存する。状態が変わった数を返す。
+    /// 保存に失敗したらメモリの中身も元に戻す (残すと、やり直したときに「変化なし」と見なして保存しなくなるため)。
+    /// </summary>
+    public int Apply(IEnumerable<(TrackInfo Track, bool IsChecked, DateTimeOffset At)> changes)
     {
+        var before = new Dictionary<long, CheckedTrack>(_items);
         var changed = 0;
-        foreach (var t in tracks)
+        foreach (var (t, isChecked, at) in changes)
         {
-            if (isChecked)
-            {
-                if (_items.TryAdd(t.TrackId, new CheckedTrack(t.TrackId, t.Title, t.Artist, t.AlbumTitle, t.TrackUrl, now)))
-                {
-                    changed++;
-                }
-            }
-            else if (_items.Remove(t.TrackId))
+            if (isChecked
+                ? _items.TryAdd(t.TrackId, new CheckedTrack(t.TrackId, t.Title, t.Artist, t.AlbumTitle, t.TrackUrl, at))
+                : _items.Remove(t.TrackId))
             {
                 changed++;
             }
@@ -52,7 +55,20 @@ public sealed class CheckedTrackStore
 
         if (changed > 0)
         {
-            Save();
+            try
+            {
+                Save();
+            }
+            catch
+            {
+                _items.Clear();
+                foreach (var (id, item) in before)
+                {
+                    _items[id] = item;
+                }
+
+                throw;
+            }
         }
 
         return changed;
