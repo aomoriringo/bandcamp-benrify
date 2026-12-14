@@ -28,6 +28,12 @@ public static class AppPaths
 
     /// <summary>チェック済みの曲 (キューとは別に保存するので、キューから消しても残る)。</summary>
     public static string CheckedFile => Path.Combine(DataDir, "checked.json");
+
+    /// <summary>iPhone との組の記録。「iPhone と同期」を始めるまで作らない。</summary>
+    public static string SyncFile => Path.Combine(DataDir, "sync.json");
+
+    /// <summary>同期で反映する前の、キューとチェックの写し。</summary>
+    public static string SyncBackupDir => Path.Combine(DataDir, "sync-backup");
 }
 
 /// <param name="Version">初期サイズの決め方を変えたら上げる (古い版で保存された大きさは使わない)。</param>

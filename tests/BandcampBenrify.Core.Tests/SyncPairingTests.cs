@@ -1,5 +1,6 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using BandcampBenrify.Core.Sync;
 
 namespace BandcampBenrify.Core.Tests;
@@ -41,7 +42,61 @@ public sealed class SyncPairingTests : IDisposable
         Assert.False(pairing.IsEnabled);
         Assert.False(pairing.HasPhone);
         Assert.False(File.Exists(FilePath));
-        Assert.Equal(SyncRefusal.WrongToken, pairing.Authorize(Link(pairing).Token, "P1")); // 始めるまでは誰にも応じない
+        Assert.Null(pairing.Certificate); // 同期を使わない人の PC では、証明書も鍵も作らない
+        Assert.Equal(SyncRefusal.WrongToken, pairing.Authorize("", "P1")); // 始めるまでは誰にも応じない
+        pairing.Unpair();
+        Assert.False(File.Exists(FilePath));
+    }
+
+    [Fact]
+    public void Unpaired_KeepsCertificateButDoesNotOpenIt()
+    {
+        var pairing = OpenEnabled();
+        var link = Link(pairing);
+        pairing.Unpair();
+
+        var reloaded = Open();
+
+        Assert.Null(reloaded.Certificate);
+        Assert.Equal(SyncRefusal.WrongToken, reloaded.Authorize(link.Token, "P1"));
+        reloaded.Enable();
+        Assert.Equal(link.Fingerprint, Link(reloaded).Fingerprint);
+    }
+
+    [Fact]
+    public void CannotReadFile_Throws()
+    {
+        var original = OpenEnabled();
+
+        // 一時的に読めないだけで新しい PC の ID にすると、iPhone の未送信の操作が行き先を失う
+        using (File.Open(FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Throws<IOException>(Open);
+        }
+
+        Assert.Equal(original.PcId, Open().PcId);
+    }
+
+    /// <summary>Windows では、証明書を開くと秘密鍵のファイルができる。起動のたびに残ると溜まっていく。</summary>
+    [Fact]
+    public void Dispose_RemovesPrivateKeyFile()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "Crypto", "Keys");
+        var pairing = OpenEnabled();
+        string file;
+        using (var key = (ECDsaCng)pairing.Certificate!.GetECDsaPrivateKey()!)
+        {
+            file = Path.Combine(folder, key.Key.UniqueName!);
+        }
+
+        Assert.True(File.Exists(file));
+        pairing.Dispose();
+        Assert.False(File.Exists(file));
     }
 
     [Fact]
@@ -52,7 +107,7 @@ public sealed class SyncPairingTests : IDisposable
         var reloaded = Open();
 
         Assert.True(reloaded.IsEnabled);
-        Assert.True(reloaded.Certificate.HasPrivateKey);
+        Assert.True(reloaded.Certificate!.HasPrivateKey);
         Assert.Equal(link.ToUri(), Link(reloaded).ToUri());
     }
 
@@ -68,6 +123,7 @@ public sealed class SyncPairingTests : IDisposable
 
         Assert.False(opened.IsEnabled);
         Assert.NotEqual(original.PcId, opened.PcId);
+        opened.Enable();
         Assert.NotEqual(Link(original).Token, Link(opened).Token);
     }
 

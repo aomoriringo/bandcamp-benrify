@@ -15,7 +15,7 @@ using BandcampBenrify.Services;
 
 namespace BandcampBenrify.ViewModels;
 
-public sealed class MainViewModel : ObservableObject, IDisposable
+public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private const int MaxConsecutiveFailures = 5;
 
@@ -179,7 +179,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RemoveSelectedCommand = new RelayCommand(p => RemoveItems(Selected(p)), p => p is IList { Count: > 0 });
         ClearQueueCommand = new RelayCommand(() =>
         {
-            if (MessageBox.Show($"{QueueLabel}の {Queue.Count} 曲をすべて削除しますか？", "Bandcamp Benrify", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+            if (ConfirmDeletion($"{QueueLabel}の {Queue.Count} 曲をすべて削除しますか？", MessageBoxImage.Question, MessageBoxResult.None))
             {
                 RemoveItems(Queue.ToList());
             }
@@ -280,6 +280,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        RefreshCheckedState();
+
+        var first = items.First();
+        var what = items.Count == 1 ? $"「{first.Title}」" : $"{changed} 曲";
+        StatusText = value
+            ? $"{what}をチェック済みにしました (全部で {_checked.Count} 曲)" + (HideChecked ? "。「チェック済みを隠す」がオンなので一覧と再生から外れます" : "")
+            : $"{what}のチェックを外しました";
+    }
+
+    /// <summary>チェックの記録を、キューと「探す」のすべての行の表示に合わせる。</summary>
+    private void RefreshCheckedState()
+    {
         foreach (var item in Queue.Concat(Browse.Tracks))
         {
             item.SetCheckedState(_checked.Contains(item.Track.TrackId));
@@ -290,12 +302,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(NowStats));
         OnPropertyChanged(nameof(CheckedCount));
         CommandManager.InvalidateRequerySuggested();
-
-        var first = items.First();
-        var what = items.Count == 1 ? $"「{first.Title}」" : $"{changed} 曲";
-        StatusText = value
-            ? $"{what}をチェック済みにしました (全部で {_checked.Count} 曲)" + (HideChecked ? "。「チェック済みを隠す」がオンなので一覧と再生から外れます" : "")
-            : $"{what}のチェックを外しました";
     }
 
     private async Task CheckCurrentAndNextAsync()
@@ -938,6 +944,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void RemoveItems(IReadOnlyCollection<QueueItemViewModel> items)
     {
+        RemoveItemsWithoutSaving(items);
+        SaveQueue();
+    }
+
+    private void RemoveItemsWithoutSaving(IReadOnlyCollection<QueueItemViewModel> items)
+    {
         foreach (var item in items)
         {
             if (ReferenceEquals(item, Current) || ReferenceEquals(item, _playingTwin))
@@ -945,8 +957,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 StopPlayback();
             }
 
-            Queue.Remove(item);
-            _queuedTrackIds.Remove(item.Track.TrackId);
+            if (Queue.Remove(item))
+            {
+                _queuedTrackIds.Remove(item.Track.TrackId);
+            }
         }
 
         if (Queue.Count == 0)
@@ -963,7 +977,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         OnQueueChanged();
         UpdatePendingCount();
-        SaveQueue();
     }
 
     private double _queueMaxSupporters = 1;
@@ -1114,6 +1127,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     /// <summary>キューの右クリック: 選んだ曲を別のキューにも入れる (<paramref name="move"/> なら、このキューからは消す)。</summary>
     public void CopyToQueue(IReadOnlyCollection<QueueItemViewModel> items, SavedQueue target, bool move)
     {
+        if (move)
+        {
+            // 新しいキューの名前を聞いているあいだに、iPhone との同期で別のキューへ移った曲は動かさない
+            var shown = Queue.ToHashSet();
+            items = [.. items.Where(shown.Contains)];
+        }
+
         if (items.Count == 0 || ReferenceEquals(target, _shownQueue.Saved))
         {
             return;
@@ -1186,6 +1206,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SaveQueue();
     }
 
+    /// <summary>確認を出しているあいだは iPhone と同期しない (確認中に移ってきた曲まで一緒に消えるため)。</summary>
+    private bool ConfirmDeletion(string message, MessageBoxImage icon, MessageBoxResult defaultResult)
+    {
+        _confirmingDeletion = true;
+        try
+        {
+            return MessageBox.Show(message, "Bandcamp Benrify", MessageBoxButton.OKCancel, icon, defaultResult) == MessageBoxResult.OK;
+        }
+        finally
+        {
+            _confirmingDeletion = false;
+        }
+    }
+
     private void DeleteQueue(QueueListItemViewModel queue)
     {
         if (Queues.Count <= 1 || !Queues.Contains(queue))
@@ -1194,9 +1228,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         var count = ReferenceEquals(queue, _shownQueue) ? Queue.Count : queue.Saved.Tracks.Count;
-        if (MessageBox.Show(
+        if (!ConfirmDeletion(
                 $"キュー「{queue.Name}」({count} 曲) を削除しますか？\n元に戻せません (チェック済みの印は残ります)。",
-                "Bandcamp Benrify", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) != MessageBoxResult.OK)
+                MessageBoxImage.Warning, MessageBoxResult.Cancel))
         {
             return;
         }
@@ -2010,19 +2044,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public void SaveQueue()
     {
-        StoreShownTracks();
-        if (_queueSaveBlocked)
-        {
-            return;
-        }
-
         try
         {
-            QueueLibraryStore.Save(AppPaths.QueuesFile, _library);
+            WriteQueue();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             StatusText = "キューを保存できませんでした: " + ex.Message;
+        }
+    }
+
+    /// <summary>キューを保存する。失敗したら例外。</summary>
+    private void WriteQueue()
+    {
+        StoreShownTracks();
+        if (!_queueSaveBlocked)
+        {
+            QueueLibraryStore.Save(AppPaths.QueuesFile, _library);
         }
     }
 

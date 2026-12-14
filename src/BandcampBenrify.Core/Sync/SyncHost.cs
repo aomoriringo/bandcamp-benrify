@@ -48,8 +48,25 @@ public interface ISyncDesk : ISyncTarget
 /// </summary>
 public sealed class SyncHost(SyncPairing pairing, ISyncDesk desk, TimeProvider time)
 {
+    /// <summary>
+    /// 画面のキューには反映したが、まだ保存し終えていない移動。やり直しのときに、もう一度移さないために覚えておく
+    /// (A → B のあとに C → A と移した曲は、A → B を 2 度すると A から消えてしまう)。
+    /// </summary>
+    private readonly Dictionary<SyncOperation, SyncResult> _unsavedMoves = [];
+
+    /// <summary>直前の同期で保存に失敗した理由。失敗していなければ null。</summary>
+    public Exception? LastError { get; private set; }
+
     public SyncResponse Sync(IReadOnlyList<SyncOperation> operations)
     {
+        LastError = null;
+
+        // 合言葉を確かめてから操作が届くまでのあいだに、組を解除していることがある
+        if (!pairing.IsEnabled || !pairing.HasPhone)
+        {
+            return SyncResponse.Refuse(SyncRefusal.WrongToken);
+        }
+
         if (desk.Unavailable is { } reason)
         {
             return SyncResponse.Refuse(reason);
@@ -62,9 +79,18 @@ public sealed class SyncHost(SyncPairing pairing, ISyncDesk desk, TimeProvider t
             if (operations.Any(o => o.Seq > lastSeq))
             {
                 desk.Backup();
-                foreach (var result in SyncApplier.Apply(desk, operations, lastSeq))
+                foreach (var operation in operations.Where(o => o.Seq > lastSeq).OrderBy(o => o.Seq))
                 {
-                    known[result.Seq] = result;
+                    if (!_unsavedMoves.TryGetValue(operation, out var result))
+                    {
+                        result = SyncApplier.Apply(desk, [operation], lastSeq).Single();
+                        if (operation.Kind == SyncKind.Move)
+                        {
+                            _unsavedMoves[operation] = result;
+                        }
+                    }
+
+                    known[operation.Seq] = result;
                 }
 
                 desk.Save();
@@ -77,10 +103,13 @@ public sealed class SyncHost(SyncPairing pairing, ISyncDesk desk, TimeProvider t
                     known.GetValueOrDefault(o.Seq) ?? new SyncResult(o.Seq, o.Kind, o.Track.Title, SyncOutcome.AlreadyDone)),
             ];
             pairing.Commit(operations.Select(o => o.Seq).Append(lastSeq).Max(), results, time.GetLocalNow());
+            _unsavedMoves.Clear();
             return new SyncResponse(null, results, TakeSnapshot());
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
+            // 書き込みのほかに、合言葉を守る処理 (DPAPI) なども失敗する。どれでも番号は進んでいないので、iPhone は操作を残す
+            LastError = ex;
             return SyncResponse.Refuse(SyncRefusal.SaveFailed);
         }
     }

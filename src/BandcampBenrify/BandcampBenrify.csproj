@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BandcampBenrify.Core\BandcampBenrify.Core.csproj" />
+    <!-- iPhone と組にするための QR を描く (MIT) -->
+    <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
 
   <PropertyGroup>

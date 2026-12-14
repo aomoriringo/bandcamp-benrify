@@ -168,6 +168,14 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void PhoneSync_Click(object sender, RoutedEventArgs e)
+    {
+        if (((App)Application.Current).PhoneSync is { } sync)
+        {
+            new SyncWindow(sync) { Owner = this }.ShowDialog();
+        }
+    }
+
     private string CollectionMessage()
     {
         var count = _vm.CachedCollectionCount;

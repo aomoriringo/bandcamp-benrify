@@ -1,0 +1,59 @@
+<Window x:Class="BandcampBenrify.SyncWindow"
+        Icon="/Assets/app.ico"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="iPhone と同期 - Bandcamp Benrify" Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Yu Gothic UI, Segoe UI" FontSize="13">
+    <Window.Resources>
+        <Style x:Key="Note" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource SubTextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="20" />
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="24,20,24,20">
+        <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="{StaticResource JobText}" Margin="0,0,0,14" Visibility="Collapsed" />
+
+        <!-- 始める前 -->
+        <StackPanel x:Name="IntroPanel">
+            <TextBlock Style="{StaticResource Note}"
+                       Text="この PC のキューを iPhone で聴けるようにします。iPhone で付けたチェックと、別のキューへの移動は、次に同期したときにこの PC に反映されます。" />
+            <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0"
+                       Text="同期できるのは、PC と iPhone が同じ Wi-Fi にいて、この PC で Benrify を開いているあいだだけです。同期の中身がインターネットに出ることはありません。" />
+            <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0"
+                       Text="始めると Windows のファイアウォールの確認が出ることがあります。「プライベート ネットワーク」だけを許可してください。" />
+        </StackPanel>
+
+        <!-- 始めたあと -->
+        <StackPanel x:Name="PairPanel" Visibility="Collapsed">
+            <TextBlock x:Name="QrNote" Style="{StaticResource Note}" />
+            <!-- QR は白地に黒でないと読み取れないことがある -->
+            <Border Background="White" CornerRadius="8" Padding="6" Margin="0,14,0,0" HorizontalAlignment="Center">
+                <Image x:Name="QrImage" Width="290" Height="290" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="iPhone で読み取る QR コード" />
+            </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="StatePanel" Visibility="Collapsed">
+            <TextBlock x:Name="PhoneText" FontWeight="SemiBold" Margin="0,16,0,0" />
+            <TextBlock x:Name="LastSyncText" Style="{StaticResource Note}" Margin="0,4,0,0" />
+            <ScrollViewer x:Name="SkippedScroll" MaxHeight="130" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                <ItemsControl x:Name="SkippedList" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource MutedText}" Margin="0,2,8,2" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+
+        <DockPanel Margin="0,24,0,0" LastChildFill="False">
+            <Button Content="閉じる" IsCancel="True" DockPanel.Dock="Right" MinWidth="96" Margin="8,0,0,0" Style="{StaticResource PillButton}" />
+            <Button x:Name="StartButton" Content="始める" DockPanel.Dock="Right" MinWidth="96" Margin="0" Style="{StaticResource AccentPillButton}" Click="Start_Click" />
+            <Button x:Name="UnpairButton" Content="組を解除" DockPanel.Dock="Left" MinWidth="96" Margin="0" Style="{StaticResource PillButton}" Click="Unpair_Click" />
+        </DockPanel>
+    </StackPanel>
+</Window>

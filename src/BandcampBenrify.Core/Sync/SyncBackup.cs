@@ -29,7 +29,14 @@ public static class SyncBackup
             .OrderByDescending(Path.GetFileName, StringComparer.Ordinal)
             .Skip(keep))
         {
-            Directory.Delete(old, recursive: true);
+            try
+            {
+                Directory.Delete(old, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // ほかのアプリが開いているなど。新しい写しはできているので、次の同期で片付ければよい
+            }
         }
     }
 

@@ -13,6 +13,8 @@ internal sealed class FakeDesk() : LibrarySyncTarget(CreateLibrary(), []), ISync
 
     public bool SaveFails { get; set; }
 
+    public Exception SaveError { get; set; } = new IOException("保存できない");
+
     IReadOnlyCollection<long> ISyncDesk.CheckedIds => CheckedIds;
 
     public void Backup()
@@ -29,7 +31,7 @@ internal sealed class FakeDesk() : LibrarySyncTarget(CreateLibrary(), []), ISync
         Calls.Add("Save");
         if (SaveFails)
         {
-            throw new IOException("保存できない");
+            throw SaveError;
         }
     }
 
@@ -153,6 +155,62 @@ public sealed class SyncHostTests : IDisposable
     }
 
     [Fact]
+    public void Sync_SaveFailsForAnotherReason_IsAlsoRefused()
+    {
+        var error = new System.Security.Cryptography.CryptographicException("守れない");
+        (_desk.SaveFails, _desk.SaveError) = (true, error);
+
+        Assert.Equal(SyncRefusal.SaveFailed, _host.Sync([Move(1, 1)]).Refusal);
+
+        Assert.Equal(0, _pairing.LastSeq);
+        Assert.Same(error, _host.LastError);
+
+        _desk.SaveFails = false;
+        Assert.Null(_host.Sync([Move(1, 1)]).Refusal);
+        Assert.Null(_host.LastError);
+    }
+
+    [Fact]
+    public void Sync_RetryAfterSaveFails_DoesNotMoveTwice()
+    {
+        // A = [1, 2]、B = [2, 3]、C = [1]。1 を A → B、C → A の順に移す
+        _desk.Library.Queues.Add(new SavedQueue { Id = "C", Name = "C", Tracks = [FakeDesk.Track(1)] });
+        SyncOperation[] operations = [Move(1, 1), Move(2, 1, "C", "A"), Check(3, 1)];
+        _desk.SaveFails = true;
+        Assert.Equal(SyncRefusal.SaveFailed, _host.Sync(operations).Refusal);
+        Assert.Equal(SyncRefusal.SaveFailed, _host.Sync(operations).Refusal);
+
+        // もう一度 A → B をすると、C から来た 1 まで A から消えてしまう
+        _desk.SaveFails = false;
+        var results = _host.Sync(operations).Results;
+
+        Assert.All(results, r => Assert.Equal(SyncOutcome.Applied, r.Outcome));
+        Assert.Equal([2L, 1L], _desk.Ids("A"));
+        Assert.Equal([2L, 3L, 1L], _desk.Ids("B"));
+        Assert.Empty(_desk.Ids("C"));
+
+        // 済んだあとの新しい操作は、ふつうに反映する
+        Assert.Equal(SyncOutcome.Applied, Assert.Single(_host.Sync([Move(4, 1)]).Results).Outcome);
+        Assert.Equal([2L], _desk.Ids("A"));
+    }
+
+    [Fact]
+    public void Sync_AfterUnpair_IsRefused()
+    {
+        _pairing.Unpair(); // 合言葉を確かめたあと、反映する前に解除された
+
+        var response = _host.Sync([Move(1, 1)]);
+
+        Assert.Equal(SyncRefusal.WrongToken, response.Refusal);
+        Assert.Null(response.Snapshot);
+        Assert.Empty(_desk.Calls);
+
+        _pairing.Enable(); // 解除してすぐ始め直しても、前の iPhone の分は受けない
+        Assert.Equal(SyncRefusal.WrongToken, _host.Sync([Move(1, 1)]).Refusal);
+        Assert.Equal([1L, 2L], _desk.Ids("A"));
+    }
+
+    [Fact]
     public void Sync_BackupFails_AppliesNothing()
     {
         _desk.BackupFails = true;
@@ -228,6 +286,28 @@ public sealed class SyncHostTests : IDisposable
     }
 
     [Fact]
+    public void Backup_OldOneInUse_IsLeftAndDoesNotFail()
+    {
+        var file = Path.Combine(_dir, "queues.json");
+        var folder = Path.Combine(_dir, "sync-backup");
+        var start = new DateTime(2026, 12, 14, 9, 0, 0);
+        File.WriteAllText(file, "中身");
+        for (var i = 0; i < 3; i++)
+        {
+            SyncBackup.Create(folder, [file], start.AddMinutes(i));
+        }
+
+        // Windows では、開いているファイルのあるフォルダは消せない
+        using (File.Open(Path.Combine(folder, "20261214-090100", "queues.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            SyncBackup.Create(folder, [file], start.AddMinutes(3), keep: 2);
+        }
+
+        Assert.True(File.Exists(Path.Combine(folder, "20261214-090300", "queues.json")));
+        Assert.False(Directory.Exists(Path.Combine(folder, "20261214-090000"))); // ほかの消せるものは消す
+    }
+
+    [Fact]
     public void Backup_TwiceInSameSecond_KeepsBoth()
     {
         var file = Path.Combine(_dir, "queues.json");
@@ -240,5 +320,9 @@ public sealed class SyncHostTests : IDisposable
         Assert.Equal(["前", "後"], Directory.GetDirectories(folder).Order(StringComparer.Ordinal).Select(d => File.ReadAllText(Path.Combine(d, "queues.json"))));
     }
 
-    public void Dispose() => Directory.Delete(_dir, recursive: true);
+    public void Dispose()
+    {
+        _pairing.Dispose();
+        Directory.Delete(_dir, recursive: true);
+    }
 }
