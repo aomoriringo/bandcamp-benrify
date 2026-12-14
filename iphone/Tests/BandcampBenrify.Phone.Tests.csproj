@@ -13,6 +13,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <Using Include="Xunit" />
     <Compile Include="..\App\Playback\*.cs" LinkBase="Playback" />
+    <Compile Include="..\App\Sync\*.cs" LinkBase="Sync" />
     <ProjectReference Include="..\..\src\BandcampBenrify.Core\BandcampBenrify.Core.csproj" />
   </ItemGroup>
 

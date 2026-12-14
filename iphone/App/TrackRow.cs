@@ -3,15 +3,19 @@ using BandcampBenrify.Core;
 
 namespace BandcampBenrify.Phone;
 
-public sealed class TrackRow(TrackInfo track) : INotifyPropertyChanged
+public sealed class TrackRow(TrackInfo track, bool canEdit) : INotifyPropertyChanged
 {
     private bool _isCurrent;
+    private bool _isChecked;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public TrackInfo Track { get; } = track;
 
-    public string Title => Track.Title;
+    /// <summary>チェックと移動ができるか (PC と同期したあと)。</summary>
+    public bool CanEdit { get; } = canEdit;
+
+    public string Title => _isChecked ? $"✓ {Track.Title}" : Track.Title;
 
     public string Artist => Track.Artist;
 
@@ -19,7 +23,7 @@ public sealed class TrackRow(TrackInfo track) : INotifyPropertyChanged
 
     public ImageSource? Art { get; } = track.ArtUrl.Length > 0 ? ImageSource.FromUri(new Uri(track.ArtUrl)) : null;
 
-    public Color TitleColor => _isCurrent ? Color.FromArgb("#5CC8F5") : Colors.White;
+    public Color TitleColor => _isCurrent ? Color.FromArgb("#5CC8F5") : _isChecked ? Color.FromArgb("#8FA1AD") : Colors.White;
 
     public bool IsCurrent
     {
@@ -29,6 +33,20 @@ public sealed class TrackRow(TrackInfo track) : INotifyPropertyChanged
             if (_isCurrent != value)
             {
                 _isCurrent = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TitleColor)));
+            }
+        }
+    }
+
+    public bool IsChecked
+    {
+        get => _isChecked;
+        set
+        {
+            if (_isChecked != value)
+            {
+                _isChecked = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Title)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TitleColor)));
             }
         }

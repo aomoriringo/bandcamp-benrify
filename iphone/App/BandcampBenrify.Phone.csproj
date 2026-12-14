@@ -22,11 +22,14 @@
 
   <PropertyGroup Condition="$(TargetFramework.Contains('-ios'))">
     <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+    <!-- シミュレータで動かすときは -p:RuntimeIdentifier=iossimulator-arm64 を付ける -->
     <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
     <!-- 事前コンパイルから漏れたコードがあっても落ちないように、インタープリターも入れておく -->
     <MtouchInterpreter>-all</MtouchInterpreter>
     <!-- 署名は iPhone に入れるときに SideStore などが行う -->
     <EnableCodeSigning>false</EnableCodeSigning>
+    <!-- シミュレータでは仮の署名 (証明書は不要) がないと起動時に落ちる -->
+    <EnableCodeSigning Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">true</EnableCodeSigning>
     <CodesignRequireProvisioningProfile>false</CodesignRequireProvisioningProfile>
   </PropertyGroup>
 
@@ -38,6 +41,11 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
   </PropertyGroup>
+
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">
+    <!-- Mac に置いたテスト用の音源 (http://localhost) を流せるようにする。実機用には入れない -->
+    <PartialAppManifest Include="Platforms\iOS\Simulator.plist" />
+  </ItemGroup>
 
   <ItemGroup>
     <MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#0F1418" />

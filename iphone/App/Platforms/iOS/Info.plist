@@ -39,6 +39,19 @@
 			</array>
 		</dict>
 	</dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.github.aomoriringo.benrify.sync</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>benrify-sync</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>家の Wi-Fi で、Windows の Benrify とキューやチェックを同期するために使います。</string>
 	<key>XSAppIconAssets</key>
 	<string>Assets.xcassets/appicon.appiconset</string>
 </dict>

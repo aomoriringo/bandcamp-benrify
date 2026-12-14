@@ -1,5 +1,7 @@
 using BandcampBenrify.Core;
+using BandcampBenrify.Core.Sync;
 using BandcampBenrify.Phone.Playback;
+using BandcampBenrify.Phone.Sync;
 
 namespace BandcampBenrify.Phone;
 
@@ -29,6 +31,8 @@ public sealed class Services
 #endif
             (track, ct) => FetchStreamUrlAsync(track, ct),
             Journal);
+        // 中身は別のスレッドで読むので、ここで待っても固まらない
+        Sync = PhoneSync.OpenAsync(DataDir, new SecureSecretStore(), SyncClient.SyncAsync, TimeProvider.System).GetAwaiter().GetResult();
         Journal.Add("アプリを起動");
     }
 
@@ -42,6 +46,8 @@ public sealed class Services
     public BandcampClient Client { get; }
 
     public PlaybackController Player { get; }
+
+    public PhoneSync Sync { get; }
 
     public string QueuesPath => Path.Combine(DataDir, "queues.json");
 
