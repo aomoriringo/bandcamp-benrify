@@ -79,7 +79,7 @@ public partial class MainPage : ContentPage
             ? "出す曲がありません"
             : _sync.PcName is not null
                 ? "「同期」を押すと、PC のキューを受け取ります"
-                : "右上の「PC」で PC と組にするか、「読み込む」で Windows 版の queues.json を選んでください";
+                : "右上の「PC」で PC と連携するか、「読み込む」で Windows 版の queues.json を選んでください";
 
         var previousId = _queue?.Id;
         _queue = _library is null ? null : SelectQueue(_library);
@@ -214,9 +214,9 @@ public partial class MainPage : ContentPage
             if (kind != PairKind.SamePc)
             {
                 var lost = kind == PairKind.OtherPc
-                    ? $"いま組になっている「{_sync.PcName}」のキューと、まだ送っていない操作 {_sync.UnsentCount} 件を、この iPhone から消します。"
+                    ? $"いま連携している「{_sync.PcName}」のキューと、まだ送っていない操作 {_sync.UnsentCount} 件を、この iPhone から消します。"
                     : _imported is not null ? "「読み込む」で入れたキューは、PC のキューに置き換わります。" : "PC のキューとチェックを受け取ります。";
-                if (!await DisplayAlertAsync($"「{link.PcName}」と組にしますか", lost, "組にする", "やめる"))
+                if (!await DisplayAlertAsync($"「{link.PcName}」と連携しますか", lost, "連携する", "やめる"))
                 {
                     return;
                 }

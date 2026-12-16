@@ -34,8 +34,8 @@ public static class SyncText
     {
         (SyncFailure.Unreachable, _) => "PC につながりませんでした",
         (SyncFailure.Broken, _) => "途中で切れました。操作は残っているので、もう一度同期してください",
-        (_, SyncRefusal.WrongToken) => "PC との組が解除されています。PC で QR を出して、iPhone の「カメラ」で読んでください",
-        (_, SyncRefusal.OtherPhone) => "この PC は別の iPhone と組になっています。PC で組を解除してください",
+        (_, SyncRefusal.WrongToken) => "PC との連携が解除されています。PC で QR を出して、iPhone の「カメラ」で読んでください",
+        (_, SyncRefusal.OtherPhone) => "この PC は別の iPhone と連携しています。PC の「設定」→「iPhone と同期」で「連携を解除」を押してください",
         (_, SyncRefusal.PhoneTooOld) => "iPhone のアプリを新しくしてください",
         (_, SyncRefusal.PhoneTooNew) => "Windows の Benrify を新しくしてください",
         (_, SyncRefusal.DataUnavailable) => "PC の Benrify がキューを読み込めていません。PC で Benrify を開き直してください",

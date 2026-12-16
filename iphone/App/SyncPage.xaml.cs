@@ -12,10 +12,10 @@ public partial class SyncPage : ContentPage
         InitializeComponent();
         var sync = Services.Instance.Sync;
         StateLabel.Text = sync.PcName is not { } pc
-            ? "まだ PC と組になっていません。\n\nWindows の Benrify で「設定」→「iPhone と同期」を開き、出てきた QR をこの iPhone の「カメラ」で読んでください。"
+            ? "まだ PC と連携していません。\n\nWindows の Benrify で「設定」→「iPhone と同期」を開き、出てきた QR をこの iPhone の「カメラ」で読んでください。"
             : sync.LastReport is not { } report
-                ? $"「{pc}」と組になっています。"
-                : $"「{pc}」と組になっています。\n最後の同期: {report.At.LocalDateTime:M月d日 H:mm}\n{SyncText.Summary(report)}\nまだ送っていない操作: {sync.UnsentCount} 件";
+                ? $"「{pc}」と連携しています。"
+                : $"「{pc}」と連携しています。\n最後の同期: {report.At.LocalDateTime:M月d日 H:mm}\n{SyncText.Summary(report)}\nまだ送っていない操作: {sync.UnsentCount} 件";
 
         if (error is not null)
         {
