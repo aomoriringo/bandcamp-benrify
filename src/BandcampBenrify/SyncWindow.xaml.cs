@@ -39,7 +39,7 @@ public partial class SyncWindow : Window
         QrNote.Text = _sync.HasPhone
             ? "iPhone がこの PC を見つけられないときは、同じ iPhone の「カメラ」でこの QR を読み直してください。iPhone のキューや操作は消えません。"
             : "iPhone の「カメラ」でこの QR を読み、出てきた案内から Benrify を開いてください。ほかの人には見せないでください。";
-        PhoneText.Text = _sync.HasPhone ? "iPhone と組になっています" : "まだ iPhone と組になっていません";
+        PhoneText.Text = _sync.HasPhone ? "iPhone と連携しています" : "まだ iPhone と連携していません";
 
         var results = _sync.LastResults;
         var summary = PhoneSyncService.Summary(results);
@@ -75,7 +75,7 @@ public partial class SyncWindow : Window
     {
         if (MessageBox.Show(
                 this,
-                "iPhone との組を解除しますか？\nいまの iPhone はこの PC とつながらなくなります。まだ同期していない iPhone の操作は届きません。\nこの PC のキューとチェックはそのまま残ります。",
+                "iPhone との連携を解除しますか？\nいまの iPhone はこの PC とつながらなくなります。まだ同期していない iPhone の操作は届きません。\nこの PC のキューとチェックはそのまま残ります。",
                 "Bandcamp Benrify", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
         {
             _sync.Unpair();

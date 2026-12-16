@@ -53,7 +53,7 @@
         <DockPanel Margin="0,24,0,0" LastChildFill="False">
             <Button Content="閉じる" IsCancel="True" DockPanel.Dock="Right" MinWidth="96" Margin="8,0,0,0" Style="{StaticResource PillButton}" />
             <Button x:Name="StartButton" Content="始める" DockPanel.Dock="Right" MinWidth="96" Margin="0" Style="{StaticResource AccentPillButton}" Click="Start_Click" />
-            <Button x:Name="UnpairButton" Content="組を解除" DockPanel.Dock="Left" MinWidth="96" Margin="0" Style="{StaticResource PillButton}" Click="Unpair_Click" />
+            <Button x:Name="UnpairButton" Content="連携を解除" DockPanel.Dock="Left" MinWidth="96" Margin="0" Style="{StaticResource PillButton}" Click="Unpair_Click" />
         </DockPanel>
     </StackPanel>
 </Window>

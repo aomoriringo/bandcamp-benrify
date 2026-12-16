@@ -108,7 +108,7 @@ public sealed class PhoneSyncService(MainViewModel vm, DataFolderUse folder) : I
         }
         catch (Exception ex) when (IsFileError(ex))
         {
-            Error = "組を解除できませんでした: " + ex.Message;
+            Error = "連携を解除できませんでした: " + ex.Message;
         }
 
         Changed?.Invoke();
