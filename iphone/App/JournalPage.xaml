@@ -3,13 +3,13 @@
     x:Class="BandcampBenrify.Phone.JournalPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    Title="記録"
+    Title="ログ"
     BackgroundColor="#0F1418">
     <Grid RowDefinitions="Auto,Auto,*" Padding="16" RowSpacing="12">
         <Label x:Name="Summary" TextColor="White" FontSize="15" LineHeight="1.3" />
         <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button x:Name="TestButton" Text="Bandcamp 接続を試す" Clicked="OnTestClicked" Padding="4,10" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
-            <Button Grid.Column="1" Text="記録をコピー" Clicked="OnCopyClicked" Padding="4,10" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
+            <Button Grid.Column="1" Text="ログをコピー" Clicked="OnCopyClicked" Padding="4,10" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
         </Grid>
         <CollectionView x:Name="LineList" Grid.Row="2">
             <CollectionView.ItemTemplate>

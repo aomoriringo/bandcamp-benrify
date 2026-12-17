@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="BandcampBenrify.Phone.NowPlayingPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    BackgroundColor="#0F1418">
+    <Grid>
+        <!-- 背景: ジャケットをぼかして暗くしたもの (Windows 版と同じ見た目) -->
+        <Image x:Name="BackgroundArt" Aspect="AspectFill" />
+        <BoxView x:Name="Shade" Color="#B80B0B0D" IsVisible="False" />
+
+        <Grid x:Name="Body" RowDefinitions="Auto,*,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Padding="24,8,24,28" RowSpacing="8">
+            <ImageButton x:Name="CloseButton" HorizontalOptions="Center" WidthRequest="56" HeightRequest="36" Padding="10,6"
+                         Clicked="OnCloseClicked" SemanticProperties.Description="閉じる" />
+
+            <!-- 正方形で、角を少し丸める。回さない -->
+            <Border x:Name="ArtFrame" Grid.Row="2" HorizontalOptions="Center" StrokeThickness="0" BackgroundColor="#1C242B">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="12" />
+                </Border.StrokeShape>
+                <Image x:Name="ArtImage" Aspect="AspectFill" />
+            </Border>
+
+            <Label x:Name="TitleLabel" Grid.Row="4" TextColor="White" FontSize="22" FontAttributes="Bold" LineBreakMode="TailTruncation" MaxLines="1" />
+            <Label x:Name="ArtistLabel" Grid.Row="5" TextColor="#C8D2D9" FontSize="16" LineBreakMode="TailTruncation" MaxLines="1" />
+            <Slider x:Name="PositionSlider" Grid.Row="6" Maximum="1" MinimumTrackColor="#5CC8F5" ThumbColor="#5CC8F5"
+                    DragStarted="OnSeekStarted" DragCompleted="OnSeekCompleted" SemanticProperties.Description="再生位置" />
+            <Grid Grid.Row="7" ColumnDefinitions="*,*">
+                <Label x:Name="PositionLabel" TextColor="#C8D2D9" FontSize="12" Text="0:00" />
+                <Label x:Name="DurationLabel" Grid.Column="1" TextColor="#C8D2D9" FontSize="12" HorizontalTextAlignment="End" Text="0:00" />
+            </Grid>
+            <Grid Grid.Row="8" ColumnDefinitions="*,*,*,*,*" HeightRequest="72">
+                <ImageButton x:Name="ShuffleButton" Padding="14" Clicked="OnShuffleClicked" SemanticProperties.Description="ランダム" />
+                <ImageButton x:Name="PreviousButton" Grid.Column="1" Padding="12" Clicked="OnPreviousClicked" SemanticProperties.Description="前へ" />
+                <ImageButton x:Name="PlayButton" Grid.Column="2" Padding="8" Clicked="OnPlayClicked" />
+                <ImageButton x:Name="NextButton" Grid.Column="3" Padding="12" Clicked="OnNextClicked" SemanticProperties.Description="次へ" />
+                <ImageButton x:Name="RepeatButton" Grid.Column="4" Padding="14" Clicked="OnRepeatClicked" SemanticProperties.Description="1 曲リピート" />
+            </Grid>
+            <Grid x:Name="EditBar" Grid.Row="9" ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="False">
+                <!-- Button の画像は縮められないので、アイコンと文字を並べた枠をボタンにする -->
+                <Border x:Name="CheckNextButton" StrokeThickness="0" BackgroundColor="#33FFFFFF" Padding="4,12"
+                        SemanticProperties.Description="チェックして次へ">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="8" />
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnCheckNextClicked" />
+                    </Border.GestureRecognizers>
+                    <HorizontalStackLayout HorizontalOptions="Center" Spacing="8">
+                        <Image x:Name="CheckNextIcon" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
+                        <Label Text="チェックして次へ" TextColor="White" FontSize="14" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
+                <Border x:Name="MoveButton" Grid.Column="1" StrokeThickness="0" BackgroundColor="#33FFFFFF" Padding="4,12"
+                        SemanticProperties.Description="別のキューへ">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="8" />
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnMoveClicked" />
+                    </Border.GestureRecognizers>
+                    <HorizontalStackLayout HorizontalOptions="Center" Spacing="8">
+                        <Image x:Name="MoveIcon" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
+                        <Label Text="別のキューへ" TextColor="White" FontSize="14" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
+            </Grid>
+            <Label x:Name="StatusLabel" Grid.Row="10" TextColor="#F2B84B" FontSize="13" IsVisible="False" />
+        </Grid>
+    </Grid>
+</ContentPage>

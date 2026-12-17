@@ -23,9 +23,10 @@ public sealed class Services
             }
         };
         Client = new BandcampClient(Http, new DiskCache(Path.Combine(DataDir, "cache")));
+        Art = new ArtLoader(new HttpClient { Timeout = TimeSpan.FromSeconds(20) });
         Player = new PlaybackController(
 #if IOS
-            new IosAudioQueue(),
+            new IosAudioQueue(Art),
 #else
             new WindowsAudioQueue(),
 #endif
@@ -46,6 +47,9 @@ public sealed class Services
     public BandcampClient Client { get; }
 
     public PlaybackController Player { get; }
+
+    /// <summary>再生中の曲のジャケット。ロック画面と再生中の画面で使い回す。</summary>
+    public ArtLoader Art { get; }
 
     public PhoneSync Sync { get; }
 

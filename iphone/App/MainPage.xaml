@@ -8,23 +8,13 @@
     BackgroundColor="#0F1418">
     <ContentPage.ToolbarItems>
         <ToolbarItem x:Name="ImportItem" Text="読み込む" Clicked="OnImportClicked" />
-        <ToolbarItem Text="PC" Clicked="OnSyncDetailsClicked" />
-        <ToolbarItem Text="記録" Clicked="OnJournalClicked" />
+        <ToolbarItem x:Name="SettingsItem" Text="設定" Clicked="OnSettingsClicked" />
     </ContentPage.ToolbarItems>
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="16,4">
-            <Picker x:Name="QueuePicker" Title="キューを選ぶ" TitleColor="#8FA1AD" TextColor="White" SelectedIndexChanged="OnQueueSelected" />
-            <Button x:Name="SyncButton" Grid.Column="1" Text="同期" Clicked="OnSyncClicked" Padding="14,8" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
-        </Grid>
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Picker x:Name="QueuePicker" Margin="16,4" Title="キューを選ぶ" TitleColor="#8FA1AD" TextColor="White" SelectedIndexChanged="OnQueueSelected" />
 
-        <Grid x:Name="SyncBar" Grid.Row="1" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8" Padding="16,0,16,4" IsVisible="False">
-            <Switch x:Name="HideCheckedSwitch" Toggled="OnHideCheckedToggled" OnColor="#5CC8F5" SemanticProperties.Description="チェック済みを隠す" />
-            <Label Grid.Column="1" Text="チェック済みを隠す" TextColor="#8FA1AD" FontSize="13" VerticalOptions="Center" />
-            <Label x:Name="SyncResultLabel" Grid.Column="2" TextColor="#8FA1AD" FontSize="12" VerticalOptions="Center" HorizontalTextAlignment="End" MaxLines="2" />
-        </Grid>
-
-        <CollectionView x:Name="TrackList" Grid.Row="2" ItemSizingStrategy="MeasureFirstItem">
+        <CollectionView x:Name="TrackList" Grid.Row="1" ItemSizingStrategy="MeasureFirstItem">
             <CollectionView.EmptyView>
                 <Label x:Name="EmptyLabel" Padding="32" HorizontalTextAlignment="Center" VerticalOptions="Center" TextColor="#8FA1AD"
                        Text="右上の「読み込む」で、Windows 版の queues.json を選んでください" />
@@ -48,26 +38,29 @@
             </CollectionView.ItemTemplate>
         </CollectionView>
 
-        <VerticalStackLayout Grid.Row="3" BackgroundColor="#182026" Padding="16,12" Spacing="6">
-            <Label x:Name="StatusLabel" TextColor="#F2B84B" FontSize="13" IsVisible="False" />
-            <Label x:Name="NowTitle" TextColor="White" FontSize="17" FontAttributes="Bold" LineBreakMode="TailTruncation" MaxLines="1" Text="再生していません" />
-            <Label x:Name="NowArtist" TextColor="#8FA1AD" FontSize="14" LineBreakMode="TailTruncation" MaxLines="1" />
-            <Slider x:Name="PositionSlider" Maximum="1" MinimumTrackColor="#5CC8F5" ThumbColor="#5CC8F5"
-                    DragStarted="OnSeekStarted" DragCompleted="OnSeekCompleted" SemanticProperties.Description="再生位置" />
-            <Grid ColumnDefinitions="*,*">
-                <Label x:Name="PositionLabel" TextColor="#8FA1AD" FontSize="12" Text="0:00" />
-                <Label x:Name="DurationLabel" Grid.Column="1" TextColor="#8FA1AD" FontSize="12" HorizontalTextAlignment="End" Text="0:00" />
-            </Grid>
-            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
-                <Button x:Name="ShuffleButton" Text="順番" Clicked="OnShuffleClicked" Padding="4,10" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
-                <Button Grid.Column="1" Text="前へ" Clicked="OnPreviousClicked" Padding="4,10" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
-                <Button x:Name="PlayButton" Grid.Column="2" Text="再生" Clicked="OnPlayClicked" Padding="4,10" FontSize="14" BackgroundColor="#5CC8F5" TextColor="#0F1418" />
-                <Button Grid.Column="3" Text="次へ" Clicked="OnNextClicked" Padding="4,10" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
-            </Grid>
-            <Grid x:Name="EditBar" ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="False">
-                <Button x:Name="CheckNextButton" Text="✓ チェックして次へ" Clicked="OnCheckNextClicked" Padding="4,10" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
-                <Button x:Name="MoveButton" Grid.Column="1" Text="別のキューへ移す" Clicked="OnMoveClicked" Padding="4,10" FontSize="14" BackgroundColor="#24303A" TextColor="White" />
-            </Grid>
+        <!-- 再生中の曲。押すと再生中の画面を開く。再生していないときは出さない -->
+        <VerticalStackLayout Grid.Row="2" BackgroundColor="#182026">
+            <Label x:Name="StatusLabel" Padding="16,8,16,0" TextColor="#F2B84B" FontSize="13" IsVisible="False" />
+            <!-- 上の段: 曲 (押すと再生中の画面)。下の段: 再生中の画面と同じ 5 つのボタン -->
+            <VerticalStackLayout x:Name="MiniPlayer" Padding="16,10,16,6" Spacing="4" IsVisible="False">
+                <Grid ColumnDefinitions="44,*" ColumnSpacing="12">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnMiniPlayerTapped" />
+                    </Grid.GestureRecognizers>
+                    <Image x:Name="MiniArt" WidthRequest="44" HeightRequest="44" Aspect="AspectFill" BackgroundColor="#1C242B" />
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                        <Label x:Name="NowTitle" TextColor="White" FontSize="15" FontAttributes="Bold" LineBreakMode="TailTruncation" MaxLines="1" />
+                        <Label x:Name="NowArtist" TextColor="#8FA1AD" FontSize="13" LineBreakMode="TailTruncation" MaxLines="1" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Grid ColumnDefinitions="*,*,*,*,*" HeightRequest="52">
+                    <ImageButton x:Name="ShuffleButton" Padding="14" Clicked="OnShuffleClicked" SemanticProperties.Description="ランダム" />
+                    <ImageButton x:Name="PreviousButton" Grid.Column="1" Padding="13" Clicked="OnPreviousClicked" SemanticProperties.Description="前へ" />
+                    <ImageButton x:Name="PlayButton" Grid.Column="2" Padding="10" Clicked="OnPlayClicked" />
+                    <ImageButton x:Name="NextButton" Grid.Column="3" Padding="13" Clicked="OnNextClicked" SemanticProperties.Description="次へ" />
+                    <ImageButton x:Name="RepeatButton" Grid.Column="4" Padding="14" Clicked="OnRepeatClicked" SemanticProperties.Description="1 曲リピート" />
+                </Grid>
+            </VerticalStackLayout>
         </VerticalStackLayout>
     </Grid>
 </ContentPage>

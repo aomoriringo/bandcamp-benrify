@@ -26,6 +26,7 @@ public sealed class PlaybackController
     private CancellationTokenSource _cts = new();
     private PlayItem? _next;
     private bool _shuffle;
+    private bool _repeatOne;
     private bool _waitingForNext;
 
     /// <summary>選んだ曲を読み込んでいる途中。次の曲は、始まったあとに用意する。</summary>
@@ -89,6 +90,25 @@ public sealed class PlaybackController
         }
     }
 
+    /// <summary>
+    /// 1 曲リピート (Windows 版の RepeatOne と同じ)。曲が終わったら同じ曲を頭から流す。
+    /// 「次へ」「前へ」では別の曲に移る。再生できない曲は繰り返さない。
+    /// </summary>
+    public bool RepeatOne
+    {
+        get => _repeatOne;
+        set
+        {
+            if (_repeatOne == value)
+            {
+                return;
+            }
+
+            _repeatOne = value;
+            RenewNext();
+        }
+    }
+
     /// <summary>別のキューに替える。同じキューの中身が変わったときは <see cref="UpdateTracks"/>。</summary>
     public void SetTracks(IEnumerable<TrackInfo> tracks)
     {
@@ -117,7 +137,7 @@ public sealed class PlaybackController
     /// </summary>
     public void UpdateTracks(IReadOnlyList<TrackInfo> tracks)
     {
-        var before = NextPlayable(Current)?.TrackId;
+        var before = Upcoming(Current)?.TrackId;
         var old = _order;
         _source = [.. tracks];
         var ids = tracks.Select(t => t.TrackId).ToHashSet();
@@ -144,7 +164,7 @@ public sealed class PlaybackController
             }
         }
 
-        if (NextPlayable(Current)?.TrackId != before)
+        if (Upcoming(Current)?.TrackId != before)
         {
             RenewNext();
         }
@@ -246,7 +266,7 @@ public sealed class PlaybackController
     /// <summary>次の曲の URL を用意して渡しておく。再生できない曲は飛ばす。</summary>
     private async Task PrepareNextAsync(CancellationToken ct)
     {
-        for (var candidate = NextPlayable(Current); candidate is not null; candidate = NextAfterFailure(candidate))
+        for (var candidate = Upcoming(Current); candidate is not null; candidate = NextAfterFailure(candidate))
         {
             var item = await ResolveAsync(candidate, ct);
             if (ct.IsCancellationRequested)
@@ -320,7 +340,7 @@ public sealed class PlaybackController
             return;
         }
 
-        _waitingForNext = _next is null && _failed.Count < MaxConsecutiveFailures && NextPlayable(Current) is not null;
+        _waitingForNext = _next is null && _failed.Count < MaxConsecutiveFailures && Upcoming(Current) is not null;
         _finished = !_waitingForNext;
         if (_finished)
         {
@@ -354,7 +374,7 @@ public sealed class PlaybackController
         if (_failed.Count >= MaxConsecutiveFailures)
         {
             _journal.Add($"{MaxConsecutiveFailures} 曲続けて失敗したので停止");
-            SetStatus($"{MaxConsecutiveFailures} 曲続けて失敗したので止めました。「記録」を見てください");
+            SetStatus($"{MaxConsecutiveFailures} 曲続けて失敗したので止めました。「設定」の「ログ」を見てください");
             return null;
         }
 
@@ -364,9 +384,13 @@ public sealed class PlaybackController
         }
 
         _journal.Add("どの曲も失敗したので停止");
-        SetStatus("どの曲も再生できなかったので止めました。「記録」を見てください");
+        SetStatus("どの曲も再生できなかったので止めました。「設定」の「ログ」を見てください");
         return null;
     }
+
+    /// <summary>いまの曲のあとに並べる曲。1 曲リピートならいまの曲 (再生できなかった曲は繰り返さない)。</summary>
+    private TrackInfo? Upcoming(TrackInfo? from) =>
+        _repeatOne && from is not null && !_failed.Contains(from.TrackId) ? from : NextPlayable(from);
 
     /// <summary>次の曲。失敗したばかりの曲は飛ばす。</summary>
     private TrackInfo? NextPlayable(TrackInfo? from) => After(from, 1).FirstOrDefault(t => !_failed.Contains(t.TrackId));

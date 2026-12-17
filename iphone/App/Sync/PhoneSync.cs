@@ -66,6 +66,16 @@ public sealed class PhoneSync
 
     public int UnsentCount => _pending.Count;
 
+    /// <summary>まだ送っていない操作を、チェック (付ける / 外す) と移動に分けて数える。同期の前の確認に使う。</summary>
+    public (int Checks, int Moves) UnsentByKind()
+    {
+        lock (_gate)
+        {
+            var moves = _pending.Count(p => p.Operation.Kind == SyncKind.Move);
+            return (_pending.Count - moves, moves);
+        }
+    }
+
     public SyncReport? LastReport => _pairing.Pc?.LastReport;
 
     /// <param name="dir">この下の sync フォルダを使う。</param>

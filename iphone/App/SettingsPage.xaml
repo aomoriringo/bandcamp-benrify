@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="BandcampBenrify.Phone.SettingsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="設定"
+    BackgroundColor="#0F1418">
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="20">
+            <Label Text="同期" TextColor="#8FA1AD" FontSize="13" FontAttributes="Bold" />
+            <Label x:Name="StateLabel" TextColor="White" FontSize="16" LineHeight="1.3" />
+            <Button x:Name="SyncButton" Text="同期" Clicked="OnSyncClicked" Padding="14,10" FontSize="16" BackgroundColor="#5CC8F5" TextColor="#0F1418" IsVisible="False" />
+            <Label x:Name="ErrorLabel" TextColor="#F2B84B" FontSize="15" LineHeight="1.3" IsVisible="False" />
+            <VerticalStackLayout x:Name="ChecklistPanel" Spacing="8" IsVisible="False">
+                <Label Text="上から順に確かめてください" TextColor="#8FA1AD" FontSize="13" />
+                <Label x:Name="ChecklistLabel" TextColor="White" FontSize="15" LineHeight="1.4" />
+            </VerticalStackLayout>
+            <VerticalStackLayout x:Name="SkippedPanel" Spacing="8" IsVisible="False">
+                <Label Text="前回の同期で見送ったもの" TextColor="#8FA1AD" FontSize="13" />
+                <Label x:Name="SkippedLabel" TextColor="White" FontSize="15" LineHeight="1.4" />
+            </VerticalStackLayout>
+            <BoxView HeightRequest="1" Color="#26323A" />
+            <Label Text="表示" TextColor="#8FA1AD" FontSize="13" FontAttributes="Bold" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Switch x:Name="HideCheckedSwitch" Toggled="OnHideCheckedToggled" OnColor="#5CC8F5" SemanticProperties.Description="チェック済みを隠す" />
+                <Label Grid.Column="1" Text="チェック済みの曲を一覧に出さない" TextColor="White" FontSize="15" VerticalOptions="Center" />
+            </Grid>
+            <BoxView HeightRequest="1" Color="#26323A" />
+            <Label Text="そのほか" TextColor="#8FA1AD" FontSize="13" FontAttributes="Bold" />
+            <Grid ColumnDefinitions="*,Auto" Padding="0,6" SemanticProperties.Description="ログ">
+                <Grid.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnJournalTapped" />
+                </Grid.GestureRecognizers>
+                <Label Text="ログ" TextColor="White" FontSize="16" VerticalOptions="Center" />
+                <Label Grid.Column="1" Text="›" TextColor="#8FA1AD" FontSize="24" VerticalOptions="Center" />
+            </Grid>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -9,7 +9,6 @@ namespace BandcampBenrify.Phone;
 public partial class MainPage : ContentPage
 {
     private const string SelectedQueueKey = "selected-queue";
-    private const string HideCheckedKey = "hide-checked";
 
     private readonly Services _services = Services.Instance;
     private readonly PlaybackController _player = Services.Instance.Player;
@@ -27,20 +26,18 @@ public partial class MainPage : ContentPage
     private ObservableCollection<TrackRow> _rows = [];
     private bool _updatingPicker;
     private bool _pairing;
-    private bool _seeking;
+    private string? _miniArtUrl;
 
     public MainPage()
     {
         InitializeComponent();
         _player.Changed += Refresh;
+        _player.RepeatOne = Preferences.Default.Get(AppSettings.RepeatOneKey, false);
         _sync.Changed += () => ShowLibrary();
-        Dispatcher.StartTimer(TimeSpan.FromMilliseconds(500), () =>
-        {
-            RefreshPosition();
-            return true;
-        });
+        SettingsItem.IconImageSource = Icons.Bar("gearshape", Icons.Off, 17); // iOS 以外では文字の「設定」のまま
+        PreviousButton.Source = Icons.Get("backward.fill", Icons.Off, 20);
+        NextButton.Source = Icons.Get("forward.fill", Icons.Off, 20);
 
-        HideCheckedSwitch.IsToggled = Preferences.Default.Get(HideCheckedKey, false);
         if (_sync.PcName is null && File.Exists(_services.QueuesPath))
         {
             _imported = QueueFile.Read(_services.QueuesPath);
@@ -71,15 +68,11 @@ public partial class MainPage : ContentPage
             ToolbarItems.Remove(ImportItem);
         }
 
-        SyncBar.IsVisible = view is not null;
-        EditBar.IsVisible = view is not null;
-        SyncButton.Text = _sync.UnsentCount > 0 ? $"同期 {_sync.UnsentCount}" : "同期";
-        SyncResultLabel.Text = _sync.LastReport is { } report ? SyncText.Summary(report) : "";
         EmptyLabel.Text = view is not null
             ? "出す曲がありません"
             : _sync.PcName is not null
-                ? "「同期」を押すと、PC のキューを受け取ります"
-                : "右上の「PC」で PC と連携するか、「読み込む」で Windows 版の queues.json を選んでください";
+                ? "右上の「設定」の「同期」で、PC のキューを受け取ります"
+                : "右上の「設定」で PC と連携するか、「読み込む」で Windows 版の queues.json を選んでください";
 
         var previousId = _queue?.Id;
         _queue = _library is null ? null : SelectQueue(_library);
@@ -89,7 +82,7 @@ public partial class MainPage : ContentPage
         QueuePicker.SelectedIndex = _queue is null ? -1 : _library!.Queues.IndexOf(_queue);
         _updatingPicker = false;
 
-        var hidden = view is not null && HideCheckedSwitch.IsToggled ? view.CheckedIds : [];
+        var hidden = view is not null && Preferences.Default.Get(AppSettings.HideCheckedKey, false) ? view.CheckedIds : [];
         var tracks = _queue?.Tracks.Where(t => !hidden.Contains(t.TrackId)).ToList() ?? [];
         if (reload || _queue?.Id != previousId)
         {
@@ -173,24 +166,14 @@ public partial class MainPage : ContentPage
         ShowLibrary();
     }
 
-    private void OnHideCheckedToggled(object? sender, ToggledEventArgs e)
+    /// <summary>「設定」の画面で「チェック済みを隠す」を変えて戻ってきたときに反映する。</summary>
+    protected override void OnAppearing()
     {
-        Preferences.Default.Set(HideCheckedKey, e.Value);
+        base.OnAppearing();
         ShowLibrary();
     }
 
-    private async void OnSyncDetailsClicked(object? sender, EventArgs e) => await Navigation.PushAsync(new SyncPage());
-
-    private async void OnSyncClicked(object? sender, EventArgs e)
-    {
-        if (_sync.PcName is null)
-        {
-            await Navigation.PushAsync(new SyncPage());
-            return;
-        }
-
-        await RunSyncAsync(() => _sync.SyncAsync(CancellationToken.None));
-    }
+    private async void OnSettingsClicked(object? sender, EventArgs e) => await Navigation.PushAsync(new SettingsPage(SampleTrack));
 
     /// <summary>QR から届いたリンクで組にする。Web ページのリンクで勝手に組にならないよう、必ず確かめる。</summary>
     private async Task PairAsync(string uri)
@@ -203,6 +186,11 @@ public partial class MainPage : ContentPage
         _pairing = true;
         try
         {
+            while (Navigation.ModalStack.Count > 0)
+            {
+                await Navigation.PopModalAsync(); // 再生中の画面を閉じてから確かめる
+            }
+
             await Navigation.PopToRootAsync();
             if (SyncLink.TryParse(uri) is not { } link)
             {
@@ -222,53 +210,33 @@ public partial class MainPage : ContentPage
                 }
             }
 
-            if (await RunSyncAsync(() => _sync.PairAsync(link, CancellationToken.None)))
+            var error = await SyncRunner.RunAsync(() => _sync.PairAsync(link, CancellationToken.None));
+            if (error is null)
             {
                 _imported = null;
                 File.Delete(_services.QueuesPath); // アプリの中の写しだけ。選んだ元のファイルは残る
-                ShowLibrary();
             }
+
+            ShowLibrary();
+            if (error is SyncException { Failure: SyncFailure.Unreachable })
+            {
+                await Navigation.PushAsync(new SettingsPage(SampleTrack, error));
+            }
+            else if (error is not null)
+            {
+                await DisplayAlertAsync("同期できませんでした", SyncRunner.Describe(error), "閉じる");
+            }
+        }
+        catch (Exception ex)
+        {
+            // 画面の切り替えの途中などで失敗しても、黙って消さない (リンクを捨てたことが分かるように)
+            _services.Journal.Add($"連携のリンクを扱えなかった: {ex.GetType().Name} {ex.Message}");
+            await DisplayAlertAsync("連携できませんでした", "もう一度 QR を読んでください", "閉じる");
         }
         finally
         {
             _pairing = false;
         }
-    }
-
-    private async Task<bool> RunSyncAsync(Func<Task<SyncReport>> action)
-    {
-        SyncButton.IsEnabled = false;
-        SyncButton.Text = "同期中…";
-        try
-        {
-            var report = await action();
-            _services.Journal.Add($"同期: {SyncText.Summary(report)}");
-            return true;
-        }
-        catch (SyncException ex)
-        {
-            _services.Journal.Add($"同期の失敗: {ex.Failure} {ex.Refusal} {ex.InnerException?.GetType().Name}");
-            if (ex.Failure == SyncFailure.Unreachable)
-            {
-                await Navigation.PushAsync(new SyncPage(ex));
-            }
-            else
-            {
-                await DisplayAlertAsync("同期できませんでした", SyncText.Failure(ex), "閉じる");
-            }
-        }
-        catch (Exception ex)
-        {
-            _services.Journal.Add($"同期の失敗: {ex.GetType().Name} {ex.Message}");
-            await DisplayAlertAsync("同期できませんでした", ex.Message, "閉じる");
-        }
-        finally
-        {
-            SyncButton.IsEnabled = true;
-            ShowLibrary();
-        }
-
-        return false;
     }
 
     private async void OnMoreClicked(object? sender, EventArgs e)
@@ -288,28 +256,50 @@ public partial class MainPage : ContentPage
         }
         else if (choice == Move)
         {
-            await MoveAsync(view.PcId, row.Track, queue.Id);
+            await MoveAsync(this, view.PcId, row.Track, queue.Id);
         }
     }
 
-    private async void OnCheckNextClicked(object? sender, EventArgs e)
-    {
-        if (_player.Current is { } current && _pcId is { } pcId)
+    /// <summary>再生中の画面から使う操作。</summary>
+    private NowPlayingActions CreateActions() => new(
+        CheckNext: async _ =>
         {
-            _sync.SetChecked(pcId, current, true);
-            await _player.NextAsync();
-        }
-    }
-
-    private async void OnMoveClicked(object? sender, EventArgs e)
-    {
-        if (_player.Current is { } current && _queue is { } queue && _pcId is { } pcId)
+            if (_player.Current is { } current && _pcId is { } pcId)
+            {
+                _sync.SetChecked(pcId, current, true);
+                await _player.NextAsync();
+            }
+        },
+        Move: async host =>
         {
-            await MoveAsync(pcId, current, queue.Id);
+            if (_player.Current is { } current && _queue is { } queue && _pcId is { } pcId)
+            {
+                await MoveAsync(host, pcId, current, queue.Id);
+            }
+        },
+        CanEdit: () => _sync.View is not null,
+        CanMove: () => _library?.Queues.Count > 1 && _player.Current is { } current && _queue?.Tracks.Any(t => t.TrackId == current.TrackId) == true);
+
+    private async Task OpenNowPlayingAsync()
+    {
+        if (Navigation.ModalStack.OfType<NowPlayingPage>().Any())
+        {
+            return;
         }
+
+        var page = new NowPlayingPage(CreateActions());
+#if IOS
+        Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.Page.SetModalPresentationStyle(
+            page.On<Microsoft.Maui.Controls.PlatformConfiguration.iOS>(),
+            Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.UIModalPresentationStyle.PageSheet);
+#endif
+        await Navigation.PushModalAsync(page);
     }
 
-    private async Task MoveAsync(string pcId, TrackInfo track, string fromQueueId)
+    private async void OnMiniPlayerTapped(object? sender, TappedEventArgs e) => await OpenNowPlayingAsync();
+
+    /// <param name="host">移動先の選択肢を出す画面。</param>
+    private async Task MoveAsync(Page host, string pcId, TrackInfo track, string fromQueueId)
     {
         if (_sync.View is not { } view || view.PcId != pcId)
         {
@@ -319,7 +309,7 @@ public partial class MainPage : ContentPage
         const string Cancel = "やめる";
         var targets = view.Library.Queues.Where(q => q.Id != fromQueueId).ToList();
         var labels = SyncText.UniqueLabels(targets.Select(q => q.Name));
-        var choice = await DisplayActionSheetAsync($"「{track.Title}」の移動先", Cancel, null, [.. labels]);
+        var choice = await host.DisplayActionSheetAsync($"「{track.Title}」の移動先", Cancel, null, [.. labels]);
         var index = choice is null or Cancel ? -1 : labels.IndexOf(choice);
         if (index >= 0)
         {
@@ -355,14 +345,17 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async void OnJournalClicked(object? sender, EventArgs e) =>
-        await Navigation.PushAsync(new JournalPage(() => _player.Current ?? _rows.FirstOrDefault()?.Track));
+    /// <summary>「記録」の画面で試しに取る曲。</summary>
+    private TrackInfo? SampleTrack() => _player.Current ?? _rows.FirstOrDefault()?.Track;
 
     private async void OnTrackTapped(object? sender, TappedEventArgs e)
     {
         if ((sender as BindableObject)?.BindingContext is TrackRow row)
         {
-            await _player.PlayAsync(row.Track);
+            // 先に再生を始める (いまの曲がすぐ決まる)。再生中の画面は、再生していないと閉じてしまう
+            var play = _player.PlayAsync(row.Track);
+            await OpenNowPlayingAsync();
+            await play;
         }
     }
 
@@ -375,15 +368,14 @@ public partial class MainPage : ContentPage
     private void OnShuffleClicked(object? sender, EventArgs e)
     {
         _player.Shuffle = !_player.Shuffle;
-        ShuffleButton.Text = _player.Shuffle ? "ランダム" : "順番";
+        Refresh();
     }
 
-    private void OnSeekStarted(object? sender, EventArgs e) => _seeking = true;
-
-    private void OnSeekCompleted(object? sender, EventArgs e)
+    private void OnRepeatClicked(object? sender, EventArgs e)
     {
-        _seeking = false;
-        _player.Seek(PositionSlider.Value);
+        _player.RepeatOne = !_player.RepeatOne;
+        Preferences.Default.Set(AppSettings.RepeatOneKey, _player.RepeatOne);
+        Refresh();
     }
 
     private void Refresh()
@@ -394,31 +386,21 @@ public partial class MainPage : ContentPage
             row.IsCurrent = current is not null && row.Track.TrackId == current.TrackId;
         }
 
-        NowTitle.Text = current?.Title ?? "再生していません";
+        MiniPlayer.IsVisible = current is not null;
+        NowTitle.Text = current?.Title ?? "";
         NowArtist.Text = current?.Artist ?? "";
-        PlayButton.Text = _player.IsPlaying ? "一時停止" : "再生";
+        var artUrl = current?.ArtUrl is { Length: > 0 } url ? url : null; // 一覧と同じ小さい画像 (取り直さない)
+        if (artUrl != _miniArtUrl)
+        {
+            _miniArtUrl = artUrl;
+            MiniArt.Source = artUrl is null ? null : ImageSource.FromUri(new Uri(artUrl));
+        }
+
+        Icons.Set(PlayButton, _player.IsPlaying ? "pause.fill" : "play.fill", Icons.Off, 22);
+        Icons.Set(ShuffleButton, "shuffle", _player.Shuffle ? Icons.On : Icons.Off, 18);
+        Icons.Set(RepeatButton, "repeat.1", _player.RepeatOne ? Icons.On : Icons.Off, 18);
+        SemanticProperties.SetDescription(PlayButton, _player.IsPlaying ? "一時停止" : "再生");
         StatusLabel.Text = _player.Status;
         StatusLabel.IsVisible = _player.Status.Length > 0;
-        CheckNextButton.IsEnabled = current is not null;
-        MoveButton.IsVisible = _library?.Queues.Count > 1;
-        MoveButton.IsEnabled = current is not null && _queue?.Tracks.Any(t => t.TrackId == current.TrackId) == true;
-        foreach (var button in new[] { CheckNextButton, MoveButton })
-        {
-            button.Opacity = button.IsEnabled ? 1 : 0.4; // 色を指定したボタンは、押せなくても見た目が変わらない
-        }
-
-        PositionSlider.Maximum = Math.Max(1, current?.DurationSeconds ?? 1);
-        DurationLabel.Text = TrackRow.FormatTime(current?.DurationSeconds ?? 0);
-        RefreshPosition();
-    }
-
-    private void RefreshPosition()
-    {
-        if (!_seeking)
-        {
-            PositionSlider.Value = Math.Min(_player.Position, PositionSlider.Maximum);
-        }
-
-        PositionLabel.Text = TrackRow.FormatTime(_seeking ? PositionSlider.Value : _player.Position);
     }
 }

@@ -47,6 +47,17 @@ public sealed class PhoneSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task 送っていない操作を種類ごとに数える()
+    {
+        var sync = await PairedAsync();
+        sync.SetChecked(Track(1), true);
+        sync.SetChecked(Track(3), true);
+        sync.Move(Track(1), "A", "B");
+
+        Assert.Equal((2, 1), sync.UnsentByKind());
+    }
+
+    [Fact]
     public async Task View_OverlaysPendingOperations()
     {
         var sync = await PairedAsync();

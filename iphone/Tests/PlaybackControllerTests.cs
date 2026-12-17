@@ -452,6 +452,86 @@ public sealed class PlaybackControllerTests : IDisposable
         Assert.Equal(6, _audio.Next!.Track.TrackId);
     }
 
+    [Fact]
+    public async Task 一曲リピートでは同じ曲を次に並べる()
+    {
+        var tracks = Enumerable.Range(1, 3).Select(i => Track(i)).ToList();
+        _player.SetTracks(tracks);
+        _player.RepeatOne = true;
+        await _player.PlayAsync(tracks[0]);
+        Assert.Equal(1, _audio.Next!.Track.TrackId);
+
+        _audio.FinishCurrent();
+
+        Assert.Equal(1, _player.Current!.TrackId);
+        Assert.Equal(1, _audio.Next!.Track.TrackId);
+        Assert.DoesNotContain(2L, _fetched);
+    }
+
+    [Fact]
+    public async Task 一曲リピートでも次へと前へは別の曲に移る()
+    {
+        var tracks = Enumerable.Range(1, 3).Select(i => Track(i)).ToList();
+        _player.SetTracks(tracks);
+        _player.RepeatOne = true;
+        await _player.PlayAsync(tracks[0]);
+
+        await _player.NextAsync();
+        Assert.Equal(2, _player.Current!.TrackId);
+        Assert.Equal(2, _audio.Next!.Track.TrackId);
+
+        await _player.PreviousAsync();
+        Assert.Equal(1, _player.Current!.TrackId);
+    }
+
+    [Fact]
+    public async Task 一曲リピートを切り替えると次の曲を並べ直す()
+    {
+        var tracks = Enumerable.Range(1, 3).Select(i => Track(i)).ToList();
+        _player.SetTracks(tracks);
+        await _player.PlayAsync(tracks[0]);
+        Assert.Equal(2, _audio.Next!.Track.TrackId);
+
+        _player.RepeatOne = true;
+        await Task.Yield();
+        Assert.Equal(1, _audio.Next!.Track.TrackId);
+
+        _player.RepeatOne = false;
+        await Task.Yield();
+        Assert.Equal(2, _audio.Next!.Track.TrackId);
+    }
+
+    [Fact]
+    public async Task 一曲リピートでも再生できない曲は繰り返さず次へ進む()
+    {
+        var tracks = Enumerable.Range(1, 3).Select(i => Track(i)).ToList();
+        _player.SetTracks(tracks);
+        _player.RepeatOne = true;
+        await _player.PlayAsync(tracks[0]);
+
+        _audio.FailCurrent(); // 1 回目はやり直す
+        await Task.Yield();
+        _audio.FailCurrent();
+        await Task.Yield();
+
+        Assert.Equal(2, _audio.Current!.Track.TrackId);
+    }
+
+    [Fact]
+    public async Task 一覧から外れた曲も一曲リピートなら流し続ける()
+    {
+        var tracks = Enumerable.Range(1, 3).Select(i => Track(i)).ToList();
+        _player.SetTracks(tracks);
+        _player.RepeatOne = true;
+        await _player.PlayAsync(tracks[0]);
+
+        _player.UpdateTracks([tracks[1], tracks[2]]); // 別のキューへ移した / チェックして隠れた
+        _audio.FinishCurrent();
+
+        Assert.Equal(1, _player.Current!.TrackId);
+        Assert.Equal(1, _audio.Next!.Track.TrackId);
+    }
+
     private sealed class FakeAudio : IAudioQueue
     {
         private bool _paused;

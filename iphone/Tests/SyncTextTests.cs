@@ -43,6 +43,13 @@ public sealed class SyncTextTests
         Assert.All(texts, t => Assert.DoesNotContain("組", t));
     }
 
+    [Theory]
+    [InlineData(3, 1, "まだ送っていないチェック 3 件、移動 1 件を「居間の PC」に反映します。")]
+    [InlineData(3, 0, "まだ送っていないチェック 3 件を「居間の PC」に反映します。")]
+    [InlineData(0, 2, "まだ送っていない移動 2 件を「居間の PC」に反映します。")]
+    public void 同期の前の確認の文(int checks, int moves, string expected) =>
+        Assert.Equal(expected, SyncText.ConfirmSync("居間の PC", checks, moves));
+
     [Fact]
     public void 見送りの理由ごとに違う文がある()
     {

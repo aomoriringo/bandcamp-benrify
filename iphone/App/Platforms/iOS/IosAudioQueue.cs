@@ -13,8 +13,7 @@ namespace BandcampBenrify.Phone.Playback;
 /// </summary>
 public sealed class IosAudioQueue : IAudioQueue
 {
-    private static readonly HttpClient ArtHttp = new() { Timeout = TimeSpan.FromSeconds(20) };
-
+    private readonly ArtLoader _art;
     private readonly AVQueuePlayer _player = new() { ActionAtItemEnd = AVPlayerActionAtItemEnd.Advance };
     private readonly Dictionary<AVPlayerItem, PlayItem> _items = [];
     private readonly Dictionary<AVPlayerItem, IDisposable> _statusObservers = [];
@@ -24,8 +23,10 @@ public sealed class IosAudioQueue : IAudioQueue
     private MPMediaItemArtwork? _artwork;
     private bool _pausedByInterruption;
 
-    public IosAudioQueue()
+    /// <param name="art">ロック画面のジャケット。再生中の画面と同じものを使い、取得は 1 曲に 1 回だけにする。</param>
+    public IosAudioQueue(ArtLoader art)
     {
+        _art = art;
         AVAudioSession.SharedInstance().SetCategory(AVAudioSessionCategory.Playback);
 
         _observers.Add(_player.AddObserver("currentItem", NSKeyValueObservingOptions.New, _ => MainThread.BeginInvokeOnMainThread(OnCurrentItemChanged)));
@@ -247,24 +248,13 @@ public sealed class IosAudioQueue : IAudioQueue
 
     private async Task LoadArtworkAsync(PlayItem item)
     {
-        var url = BandcampUrls.ArtUrl(item.Track.ArtId, ArtSize.Medium);
-        if (url.Length == 0)
+        // ジャケットは無くても再生には困らない (取れなければ null)
+        if (await _art.GetAsync(item.Track.ArtId) is { } bytes
+            && UIImage.LoadFromData(NSData.FromArray(bytes)) is { } image
+            && IsCurrent(item))
         {
-            return;
-        }
-
-        try
-        {
-            var bytes = await ArtHttp.GetByteArrayAsync(url);
-            if (UIImage.LoadFromData(NSData.FromArray(bytes)) is { } image && IsCurrent(item))
-            {
-                _artwork = new MPMediaItemArtwork(image.Size, _ => image);
-                UpdateInfo(item, Position);
-            }
-        }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
-        {
-            // ジャケットは無くても再生には困らない
+            _artwork = new MPMediaItemArtwork(image.Size, _ => image);
+            UpdateInfo(item, Position);
         }
     }
 

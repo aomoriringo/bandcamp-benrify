@@ -30,6 +30,17 @@ public static class SyncText
         return parts.Length > 0 ? string.Join("。", parts) : "最新のキューを受け取りました";
     }
 
+    /// <summary>同期の前に、PC を変える内容を確かめる文。</summary>
+    public static string ConfirmSync(string pcName, int checks, int moves)
+    {
+        string[] parts =
+        [
+            .. checks > 0 ? [$"チェック {checks} 件"] : Array.Empty<string>(),
+            .. moves > 0 ? [$"移動 {moves} 件"] : Array.Empty<string>(),
+        ];
+        return $"まだ送っていない{string.Join("、", parts)}を「{pcName}」に反映します。";
+    }
+
     public static string Failure(SyncException ex) => (ex.Failure, ex.Refusal) switch
     {
         (SyncFailure.Unreachable, _) => "PC につながりませんでした",
